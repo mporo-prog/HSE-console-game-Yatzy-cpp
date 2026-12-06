@@ -14,7 +14,7 @@ public:
     static constexpr std::size_t DICE_COUNT = DiceSet::DICE_COUNT;
     static constexpr std::size_t MIN_PLAYERS = 2;
     static constexpr std::size_t MAX_PLAYERS = 6;
-    static constexpr std::size_t NAME_BUFFER_SIZE = 128;
+    static constexpr std::size_t NAME_BUFFER_SIZE = Player::MAX_NAME_SIZE;
     static constexpr int ROUND_COUNT = CATEGORY_COUNT;
     static constexpr int MAX_ROLLS = 3;
 
@@ -40,6 +40,10 @@ public:
     std::size_t getFreeCategories(Category* outCategories, std::size_t capacity) const;
     int previewScore(Category category) const;
     int getCategoryScore(std::size_t playerIndex, Category category) const;
+    /// Возвращает сумму верхней секции или -1 для неверного индекса.
+    int getUpperSum(std::size_t playerIndex) const;
+    /// Возвращает бонус верхней секции или -1 для неверного индекса.
+    int getUpperBonus(std::size_t playerIndex) const;
     int getFinalScore(std::size_t playerIndex) const;
     bool isWinner(std::size_t playerIndex) const;
 

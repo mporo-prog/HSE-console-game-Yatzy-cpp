@@ -1,6 +1,7 @@
 #include "../include/Game.h"
 
 #include "ScoreCalculator.h"
+#include "Text.h"
 
 // ============================================================================
 // Вспомогательные функции
@@ -34,7 +35,8 @@ Game::Game() = default;
 
 bool Game::addPlayer(const char* name) {
     // 1. Базовые проверки валидности имени
-    if (name == nullptr || name[0] == '\0') {
+    if (name == nullptr || name[0] == '\0' ||
+        Text::length(name) >= NAME_BUFFER_SIZE) {
         return false;
     }
     // 2. Нельзя добавлять игроков, если игра уже началась или лимит исчерпан
@@ -46,8 +48,7 @@ bool Game::addPlayer(const char* name) {
         return false;
     }
 
-    // Player::setName самостоятельно обрежет имя до MAX_NAME_SIZE через Text::copy,
-    // как указано в интерфейсе Димы. Мы не используем strcpy.
+    // Длина проверена: имя будет скопировано без обрезки.
     m_players[m_playerCount].setName(name);
     m_playerCount++;
     return true;
@@ -314,4 +315,17 @@ bool Game::isValidPlayerIndex(std::size_t playerIndex) const {
 
 bool Game::isValidDieIndex(std::size_t dieIndex) {
     return dieIndex < DICE_COUNT;
+}
+int Game::getUpperSum(std::size_t playerIndex) const {
+    if (!isValidPlayerIndex(playerIndex)) {
+        return -1;
+    }
+    return m_players[playerIndex].getScoreCard().getUpperSum();
+}
+
+int Game::getUpperBonus(std::size_t playerIndex) const {
+    if (!isValidPlayerIndex(playerIndex)) {
+        return -1;
+    }
+    return m_players[playerIndex].getScoreCard().getUpperBonus();
 }
