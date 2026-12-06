@@ -34,6 +34,7 @@ add_library(yatzy_core STATIC
         src/Player.cpp
         src/Text.cpp
         src/Game.cpp
+        src/SaveManager.cpp
         # ... новые .cpp добавлять сюда
 )
 
@@ -43,8 +44,6 @@ yatzy_set_warnings(yatzy_core)
 # --- Интерфейс (Новикова Полина): отдельная библиотека ---
 # Собирается и проверяется независимо от yatzy_core: если сборка или тест упали,
 # по имени цели сразу видно, чья это часть — yatzy_ui или yatzy_core.
-# Когда появятся ConsoleRenderer и Menu (им нужен Player), добавить:
-# target_link_libraries(yatzy_ui PUBLIC yatzy_core)
 add_library(yatzy_ui STATIC
         src/Console.cpp
         src/InputReader.cpp
@@ -57,6 +56,8 @@ target_link_libraries(yatzy_ui PUBLIC yatzy_core)
 yatzy_set_warnings(yatzy_ui)
 
 # --- Игра ---
+# Активировать, когда в репозитории появится src/main.cpp (по плану — 8.12).
+# main.cpp НЕ добавлять в yatzy_core — он только в add_executable(yatzy ...).
 # add_executable(yatzy src/main.cpp)
 # target_link_libraries(yatzy PRIVATE yatzy_core yatzy_ui)
 # yatzy_set_warnings(yatzy)
@@ -74,6 +75,28 @@ target_link_libraries(yatzy_score_card_tests PRIVATE yatzy_core)
 yatzy_set_warnings(yatzy_score_card_tests)
 add_test(NAME score_card COMMAND yatzy_score_card_tests)
 
+add_executable(text_tests tests/TextTests.cpp)
+target_link_libraries(text_tests PRIVATE yatzy_core)
+yatzy_set_warnings(text_tests)
+add_test(NAME text COMMAND text_tests)
+
+add_executable(game_name_tests tests/GameNameTests.cpp)
+target_link_libraries(game_name_tests PRIVATE yatzy_core)
+yatzy_set_warnings(game_name_tests)
+add_test(NAME game_names COMMAND game_name_tests)
+
+# Раскомментировать, когда появится tests/GameTests.cpp (по плану — 7.12):
+# add_executable(game_tests tests/GameTests.cpp)
+# target_link_libraries(game_tests PRIVATE yatzy_core)
+# yatzy_set_warnings(game_tests)
+# add_test(NAME game COMMAND game_tests)
+
+# Раскомментировать, когда появится tests/SaveManagerTests.cpp (после 8.12):
+# add_executable(save_manager_tests tests/SaveManagerTests.cpp)
+# target_link_libraries(save_manager_tests PRIVATE yatzy_core)
+# yatzy_set_warnings(save_manager_tests)
+# add_test(NAME save_manager COMMAND save_manager_tests)
+
 # --- Тесты интерфейса (Новикова Полина) ---
 
 add_executable(console_tests tests/ConsoleTests.cpp)
@@ -86,30 +109,21 @@ target_link_libraries(input_reader_tests PRIVATE yatzy_ui)
 yatzy_set_warnings(input_reader_tests)
 add_test(NAME input_reader COMMAND input_reader_tests)
 
-add_executable(text_tests tests/TextTests.cpp)
-target_link_libraries(text_tests PRIVATE yatzy_core)
-yatzy_set_warnings(text_tests)
-add_test(NAME text COMMAND text_tests)
-
-# --- Ручная проверка консоли: цвета, выравнивание, ввод кириллицы ---
-add_executable(console_check tools/ConsoleCheck.cpp)
-target_link_libraries(console_check PRIVATE yatzy_ui)
-yatzy_set_warnings(console_check)
 add_executable(console_renderer_tests tests/ConsoleRendererTests.cpp)
 target_link_libraries(console_renderer_tests PRIVATE yatzy_ui)
 yatzy_set_warnings(console_renderer_tests)
 add_test(NAME console_renderer COMMAND console_renderer_tests)
 
-add_executable(game_name_tests tests/GameNameTests.cpp)
-target_link_libraries(game_name_tests PRIVATE yatzy_core)
-yatzy_set_warnings(game_name_tests)
-add_test(NAME game_names COMMAND game_name_tests)
-
-add_executable(menu_check tools/MenuCheck.cpp)
-target_link_libraries(menu_check PRIVATE yatzy_ui)
-yatzy_set_warnings(menu_check)
-
 add_executable(menu_tests tests/MenuTests.cpp)
 target_link_libraries(menu_tests PRIVATE yatzy_ui)
 yatzy_set_warnings(menu_tests)
 add_test(NAME menu COMMAND menu_tests)
+
+# --- Ручная проверка: цвета, выравнивание, ввод кириллицы, меню ---
+add_executable(console_check tools/ConsoleCheck.cpp)
+target_link_libraries(console_check PRIVATE yatzy_ui)
+yatzy_set_warnings(console_check)
+
+add_executable(menu_check tools/MenuCheck.cpp)
+target_link_libraries(menu_check PRIVATE yatzy_ui)
+yatzy_set_warnings(menu_check)
