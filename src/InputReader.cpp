@@ -7,6 +7,7 @@
 #include <system_error>
 
 #include "Console.h"
+#include "Text.h"
 
 namespace
 {
@@ -87,11 +88,7 @@ namespace InputParsing
             ++start;
         }
 
-        std::size_t length = 0;
-        while (text[start + length] != '\0')
-        {
-            ++length;
-        }
+        std::size_t length = Text::length(text + start);
         while (length > 0 && isSpace(text[start + length - 1]))
         {
             --length;
@@ -120,11 +117,7 @@ namespace InputParsing
 
     bool parseInt(const char* text, int& result)
     {
-        std::size_t length = 0;
-        while (text[length] != '\0')
-        {
-            ++length;
-        }
+        const std::size_t length = Text::length(text);
         if (length == 0)
         {
             return false;
