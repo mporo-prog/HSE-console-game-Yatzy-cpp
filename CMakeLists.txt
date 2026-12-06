@@ -57,11 +57,10 @@ target_link_libraries(yatzy_ui PUBLIC yatzy_core)
 yatzy_set_warnings(yatzy_ui)
 
 # --- Игра ---
-# Активировать, когда в репозитории появится src/main.cpp (по плану — 8.12).
 # main.cpp НЕ добавлять в yatzy_core — он только в add_executable(yatzy ...).
-# add_executable(yatzy src/main.cpp)
-# target_link_libraries(yatzy PRIVATE yatzy_core yatzy_ui)
-# yatzy_set_warnings(yatzy)
+add_executable(yatzy src/main.cpp)
+target_link_libraries(yatzy PRIVATE yatzy_core yatzy_ui)
+yatzy_set_warnings(yatzy)
 
 # --- Тесты: на каждый файл тестов — три строки + add_test ---
 enable_testing()
