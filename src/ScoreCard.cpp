@@ -28,7 +28,7 @@ bool ScoreCard::setScore(Category category, int score) {
 int ScoreCard::getScore(Category category) const {
     const auto index = toIndex(category);
 
-    if (index < m_scores.size()) {
+    if (index >= m_scores.size()) {
         return -1;
     }
 
