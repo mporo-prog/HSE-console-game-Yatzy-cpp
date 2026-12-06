@@ -8,13 +8,14 @@ namespace {
 }
 
 bool ScoreCard::isFilled(Category category) const {
-    return m_filled[toIndex(category)];
+    const auto index = toIndex(category);
+    return index < m_scores.size() && m_filled[index];
 }
 
 bool ScoreCard::setScore(Category category, int score) {
     const std::size_t index = toIndex(category);
 
-    if (m_filled[index] || score < 0) {
+    if (index >= m_scores.size() || m_filled[index] || score < 0) {
         return false;
     }
 
@@ -25,7 +26,11 @@ bool ScoreCard::setScore(Category category, int score) {
 }
 
 int ScoreCard::getScore(Category category) const {
-    const std::size_t index = toIndex(category);
+    const auto index = toIndex(category);
+
+    if (index < m_scores.size()) {
+        return -1;
+    }
 
     return m_filled[index] ? m_scores[index] : -1;
 }

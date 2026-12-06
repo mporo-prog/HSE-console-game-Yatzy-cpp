@@ -92,6 +92,8 @@ yatzy_set_warnings(text_tests)
 add_test(NAME text COMMAND text_tests)
 
 # --- Ручная проверка консоли: цвета, выравнивание, ввод кириллицы ---
-add_executable(console_check tools/ConsoleCheck.cpp)
+add_executable(console_check tools/ConsoleCheck.cpp
+        src/HighScores.cpp
+        include/HighScores.h)
 target_link_libraries(console_check PRIVATE yatzy_ui)
 yatzy_set_warnings(console_check)
