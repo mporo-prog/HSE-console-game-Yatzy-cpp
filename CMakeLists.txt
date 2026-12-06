@@ -25,11 +25,6 @@ function(yatzy_set_warnings target)
     endif()
 endfunction()
 
-# ============================================================
-# ШАБЛОН. Раскомментируйте блок, когда появятся его файлы.
-# В add_library перечисляйте только .cpp, которые уже есть в репозитории.
-# ============================================================
-
 # --- Логика игры (всё, кроме main.cpp и интерфейса) ---
 add_library(yatzy_core STATIC
         src/DiceSet.cpp
@@ -38,11 +33,12 @@ add_library(yatzy_core STATIC
         src/ScoreCard.cpp
         src/Player.cpp
         src/Text.cpp
+        src/Game.cpp
         # ... новые .cpp добавлять сюда
 )
+
 target_include_directories(yatzy_core PUBLIC include)
-# Включить, когда влит PR Пилипенко Дмитрия с исправлением предупреждений:
-# yatzy_set_warnings(yatzy_core)
+yatzy_set_warnings(yatzy_core)
 
 # --- Интерфейс (Новикова Полина): отдельная библиотека ---
 # Собирается и проверяется независимо от yatzy_core: если сборка или тест упали,
@@ -53,6 +49,7 @@ add_library(yatzy_ui STATIC
         src/Console.cpp
         src/InputReader.cpp
 )
+
 target_include_directories(yatzy_ui PUBLIC include)
 yatzy_set_warnings(yatzy_ui)
 
