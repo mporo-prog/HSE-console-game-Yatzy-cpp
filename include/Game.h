@@ -17,7 +17,7 @@ public:
     static constexpr std::size_t DICE_COUNT = DiceSet::DICE_COUNT;
     static constexpr std::size_t MIN_PLAYERS = 2;
     static constexpr std::size_t MAX_PLAYERS = 6;
-    static constexpr std::size_t NAME_BUFFER_SIZE = 128;
+    static constexpr std::size_t NAME_BUFFER_SIZE = Player::MAX_NAME_SIZE;
     static constexpr int ROUND_COUNT = CATEGORY_COUNT;
     static constexpr int MAX_ROLLS = 3;
 
