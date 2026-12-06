@@ -49,6 +49,7 @@ add_library(yatzy_ui STATIC
         src/Console.cpp
         src/InputReader.cpp
         src/ConsoleRenderer.cpp
+        src/Menu.cpp
 )
 
 target_include_directories(yatzy_ui PUBLIC include)
@@ -103,3 +104,12 @@ add_executable(game_name_tests tests/GameNameTests.cpp)
 target_link_libraries(game_name_tests PRIVATE yatzy_core)
 yatzy_set_warnings(game_name_tests)
 add_test(NAME game_names COMMAND game_name_tests)
+
+add_executable(menu_check tools/MenuCheck.cpp)
+target_link_libraries(menu_check PRIVATE yatzy_ui)
+yatzy_set_warnings(menu_check)
+
+add_executable(menu_tests tests/MenuTests.cpp)
+target_link_libraries(menu_tests PRIVATE yatzy_ui)
+yatzy_set_warnings(menu_tests)
+add_test(NAME menu COMMAND menu_tests)
