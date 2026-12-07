@@ -26,5 +26,4 @@ jobs:
       # Когда влит PR Пилипенко Дмитрия и все тесты проходят, строку continue-on-error нужно удалить.
       # --timeout 60: зависший тест через минуту считается упавшим.
       - name: Tests
-        continue-on-error: true
         run: ctest --test-dir build -C Debug --output-on-failure --timeout 60

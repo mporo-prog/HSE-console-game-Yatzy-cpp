@@ -51,6 +51,16 @@ namespace
         check(std::string_view(buffer) == "││", "трёхбайтовый символ не разрезается");
     }
 
+    void testCopyFourByteCharacters()
+    {
+        char buffer[8];
+        check(!Text::copy(buffer, sizeof buffer, "🎲🎲"), "четырёхбайтовые символы не помещаются");
+        check(std::string_view(buffer) == "🎲", "четырёхбайтовый символ не разрезается");
+        char exact[9];
+        check(Text::copy(exact, sizeof exact, "🎲🎲"), "два символа помещаются точно");
+        check(std::string_view(exact) == "🎲🎲", "полное копирование");
+    }
+
     void testCopyEdgeCases()
     {
         char one[1] = {'x'};
@@ -74,5 +84,6 @@ int main()
     testCopyFits();
     testCopyTruncated();
     testCopyEdgeCases();
+    testCopyFourByteCharacters();
     return reportResults("TextTests");
 }

@@ -1,0 +1,28 @@
+#pragma once
+
+#include "Game.h"
+#include "InputReader.h"
+#include "ConsoleRenderer.h"
+
+/// Управляет базовой партией через консоль, не рассчитывая очки.
+class Menu {
+public:
+    /// Использует объект игры, принадлежащий вызывающему коду.
+    explicit Menu(Game& game);
+    /// Запускает главное меню; ExitRequested передаётся вызывающему коду.
+    void run();
+private:
+    /// Создаёт новую партию и запускает игровой цикл.
+    void newGame();
+    /// Запрашивает уникальные имена игроков.
+    void readPlayers();
+    /// Выполняет один ход до записи очков.
+    bool playTurn();
+    /// Переключает фиксацию выбранного кубика.
+    void toggleDie();
+    /// Запрашивает свободную категорию и записывает очки.
+    bool chooseCategory();
+    Game& m_game;
+    InputReader m_reader;
+    ConsoleRenderer m_renderer;
+};
