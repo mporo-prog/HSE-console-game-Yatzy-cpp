@@ -1,5 +1,4 @@
-﻿
-#pragma once
+﻿#pragma once
 
 #include <array>
 #include <random>
@@ -29,6 +28,11 @@ public:
 
     /// Возвращает значения всех пяти кубиков.
     const std::array<int, DICE_COUNT>& getDice() const;
+
+    /// Восстанавливает значения и фиксации кубиков из снимка.
+    /// Возвращает false, если какое-то значение вне диапазона 1…6.
+    bool restoreDice(const std::array<int, DICE_COUNT>& values,
+                    const std::array<bool, DICE_COUNT>& held);
 
 private:
     /// Проверяет, что индекс находится в диапазоне 0-4.
