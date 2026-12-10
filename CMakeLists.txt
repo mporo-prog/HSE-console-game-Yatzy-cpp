@@ -90,11 +90,15 @@ target_link_libraries(game_tests PRIVATE yatzy_core)
 yatzy_set_warnings(game_tests)
 add_test(NAME game COMMAND game_tests)
 
-# Раскомментировать, когда появится tests/SaveManagerTests.cpp (после 8.12):
-# add_executable(save_manager_tests tests/SaveManagerTests.cpp)
-# target_link_libraries(save_manager_tests PRIVATE yatzy_core)
-# yatzy_set_warnings(save_manager_tests)
-# add_test(NAME save_manager COMMAND save_manager_tests)
+add_executable(save_manager_tests tests/SaveManagerTests.cpp)
+target_link_libraries(save_manager_tests PRIVATE yatzy_core)
+yatzy_set_warnings(save_manager_tests)
+add_test(NAME save_manager COMMAND save_manager_tests)
+
+add_executable(high_scores_tests tests/HighScoresTests.cpp)
+target_link_libraries(high_scores_tests PRIVATE yatzy_core)
+yatzy_set_warnings(high_scores_tests)
+add_test(NAME high_scores COMMAND high_scores_tests)
 
 # --- Тесты интерфейса (Новикова Полина) ---
 
