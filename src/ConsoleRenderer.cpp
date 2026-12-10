@@ -76,6 +76,15 @@ void ConsoleRenderer::showResults(const Game& game) const {
         return;
     }
     std::cout << "Результаты партии:\n";
+    std::size_t winners = 0;
+    for (std::size_t i = 0; i < game.getPlayerCount(); ++i) {
+        if (game.isWinner(i)) {
+            ++winners;
+        }
+    }
+    if (winners > 1) {
+        std::cout << "Ничья!\n";
+    }
     for (std::size_t i = 0; i < game.getPlayerCount(); ++i) {
         std::cout << game.getPlayerName(i) << ": " << game.getFinalScore(i);
         if (game.isWinner(i)) {

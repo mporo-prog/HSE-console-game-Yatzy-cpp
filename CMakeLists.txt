@@ -85,11 +85,10 @@ target_link_libraries(game_name_tests PRIVATE yatzy_core)
 yatzy_set_warnings(game_name_tests)
 add_test(NAME game_names COMMAND game_name_tests)
 
-# Раскомментировать, когда появится tests/GameTests.cpp (по плану — 7.12):
-# add_executable(game_tests tests/GameTests.cpp)
-# target_link_libraries(game_tests PRIVATE yatzy_core)
-# yatzy_set_warnings(game_tests)
-# add_test(NAME game COMMAND game_tests)
+add_executable(game_tests tests/GameTests.cpp)
+target_link_libraries(game_tests PRIVATE yatzy_core)
+yatzy_set_warnings(game_tests)
+add_test(NAME game COMMAND game_tests)
 
 # Раскомментировать, когда появится tests/SaveManagerTests.cpp (после 8.12):
 # add_executable(save_manager_tests tests/SaveManagerTests.cpp)

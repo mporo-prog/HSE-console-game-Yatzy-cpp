@@ -1,5 +1,4 @@
 #include "Game.h"
-
 #include "ScoreCalculator.h"
 
 // ============================================================================
@@ -120,6 +119,27 @@ bool Game::setDieHeld(std::size_t dieIndex, bool held) {
         m_dice.holdDice(static_cast<int>(dieIndex));
     } else {
         m_dice.releaseDice(static_cast<int>(dieIndex));
+    }
+    return true;
+}
+
+bool Game::setHeldFlags(const bool* heldFlags, std::size_t count) {
+    // Защита состояния
+    if (m_gameOver || m_interrupted) {
+        return false;
+    }
+    // Проверка размера массива и условия: фиксировать можно только после броска
+    if (heldFlags == nullptr || count != DICE_COUNT || m_rollNumber == 0) {
+        return false;
+    }
+
+    // Применяем все флаги сразу через DiceSet
+    for (std::size_t i = 0; i < DICE_COUNT; ++i) {
+        if (heldFlags[i]) {
+            m_dice.holdDice(static_cast<int>(i));
+        } else {
+            m_dice.releaseDice(static_cast<int>(i));
+        }
     }
     return true;
 }
@@ -296,8 +316,8 @@ bool Game::isWinner(std::size_t playerIndex) const {
 }
 
 bool Game::getState(GameState& outState) const {
-    // Снимок возможен только для активной партии
-    if (m_roundNumber == 0) {
+    // Снимок невозможен для неактивной или завершённой партии
+    if (m_roundNumber == 0 || m_gameOver) {
         return false;
     }
 
@@ -370,10 +390,14 @@ bool Game::restoreState(const GameState& state) {
     // Проверка имён: непустые, уникальные, валидная длина
     for (std::size_t p = 0; p < state.playerCount; ++p) {
         const char* name = state.playerNames[p];
-        if (name == nullptr || name[0] == '\0') {
+        if (name[0] == '\0') {
             return false;
         }
-        if (Text::length(name) >= Player::MAX_NAME_SIZE) {
+        std::size_t length = 0;
+        while (length < Player::MAX_NAME_SIZE && name[length] != '\0') {
+            ++length;
+        }
+        if (length >= Player::MAX_NAME_SIZE) {
             return false;
         }
         // Проверка уникальности среди предыдущих
@@ -394,7 +418,7 @@ bool Game::restoreState(const GameState& state) {
     } else {
         // Если броска не было, значения должны быть 0
         for (std::size_t d = 0; d < GameState::DICE_COUNT; ++d) {
-            if (state.diceValues[d] != 0) {
+            if (state.diceValues[d] != 0 || state.heldFlags[d]) {
                 return false;
             }
         }
@@ -411,10 +435,10 @@ bool Game::restoreState(const GameState& state) {
         for (int c = 0; c < CATEGORY_COUNT; ++c) {
             if (state.categoryFilled[p][c]) {
                 int score = state.playerScores[p][c];
-                if (score < 0) {
-                    return false; // Заполненная графа не может иметь отрицательные очки
-                }
                 Category cat = static_cast<Category>(c);
+                if (!isValidScore(cat, score)) {
+                    return false;
+                }
                 if (!card.setScore(cat, score)) {
                     return false; // setScore вернул false (например, графа уже занята)
                 }
@@ -427,20 +451,18 @@ bool Game::restoreState(const GameState& state) {
         }
     }
 
-    // Проверка согласованности: число заполненных граф должно соответствовать
-    // числу сделанных ходов. В игре с N игроками и R раундами, если сейчас ходит
-    // игрок с индексом I, то всего сделано (R-1)*N + I ходов.
-    std::size_t expectedMoves = static_cast<std::size_t>(state.roundNumber - 1) * state.playerCount + state.currentPlayerIndex;
-    std::size_t actualMoves = 0;
+    // Каждый игрок до текущего уже завершил ход в этом раунде.
     for (std::size_t p = 0; p < state.playerCount; ++p) {
+        const int expected = state.roundNumber - 1 + (p < state.currentPlayerIndex ? 1 : 0);
+        int actual = 0;
         for (int c = 0; c < CATEGORY_COUNT; ++c) {
             if (state.categoryFilled[p][c]) {
-                actualMoves++;
+                ++actual;
             }
         }
-    }
-    if (actualMoves != expectedMoves) {
-        return false;
+        if (actual != expected) {
+            return false;
+        }
     }
 
     // ========================================================================
@@ -463,12 +485,22 @@ bool Game::restoreState(const GameState& state) {
     m_gameOver = false;
     m_interrupted = false;
 
-    // Восстановление кубиков: DiceSet не имеет метода setDice, поэтому
-    // мы сбрасываем кубики и оставляем rollNumber как есть. При следующем
-    // rollDice() кубики будут переброшены.
-    // TODO(Дима): добавить в DiceSet метод setDice для точного восстановления.
-    resetDiceForNewTurn();
-    m_rollNumber = state.rollNumber; // Восстанавливаем счётчик бросков
+    // Восстановление кубиков: используем restoreDice для точного восстановления
+    if (state.rollNumber > 0) {
+        std::array<int, DICE_COUNT> diceValues;
+        std::array<bool, DICE_COUNT> heldFlags;
+        for (std::size_t d = 0; d < DICE_COUNT; ++d) {
+            diceValues[d] = state.diceValues[d];
+            heldFlags[d] = state.heldFlags[d];
+        }
+        if (!m_dice.restoreDice(diceValues, heldFlags)) {
+            // Если восстановление не удалось, откатываем всё
+            reset();
+            return false;
+        }
+    } else {
+        resetDiceForNewTurn();
+    }
 
     return true;
 }
@@ -535,6 +567,29 @@ bool Game::isValidDieIndex(std::size_t dieIndex) {
 bool Game::isValidCategory(Category category) {
     int value = static_cast<int>(category);
     return value >= 0 && value < CATEGORY_COUNT;
+}
+
+bool Game::isValidScore(Category category, int score) {
+    if (score < 0 || !isValidCategory(category)) {
+        return false;
+    }
+
+    switch (category) {
+        case Category::Ones:          return score <= 5;
+        case Category::Twos:          return score <= 10 && score % 2 == 0;
+        case Category::Threes:        return score <= 15 && score % 3 == 0;
+        case Category::Fours:         return score <= 20 && score % 4 == 0;
+        case Category::Fives:         return score <= 25 && score % 5 == 0;
+        case Category::Sixes:         return score <= 30 && score % 6 == 0;
+        case Category::ThreeOfAKind:
+        case Category::FourOfAKind:
+        case Category::Chance:        return score == 0 || (score >= 5 && score <= 30);
+        case Category::FullHouse:     return score == 0 || score == 25;
+        case Category::SmallStraight: return score == 0 || score == 30;
+        case Category::LargeStraight: return score == 0 || score == 40;
+        case Category::Yatzy:         return score == 0 || score == 50;
+    }
+    return false;
 }
 
 void Game::applyState(const GameState& /*state*/) {
