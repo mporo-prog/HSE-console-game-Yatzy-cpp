@@ -16,6 +16,11 @@ int main()
     tooLong[sizeof exact - 1] = 'b';
     check(!game.addPlayer(nullptr), "nullptr rejected");
     check(!game.addPlayer(""), "empty name rejected");
+    check(!game.addPlayer("   "), "spaces rejected");
+    check(!game.addPlayer("bad\nname"), "line break rejected");
+    check(!game.addPlayer("bad\rname"), "carriage return rejected");
+    check(!game.addPlayer(" name"), "leading space rejected");
+    check(!game.addPlayer("name "), "trailing space rejected");
     check(!game.addPlayer(tooLong), "long name rejected");
     check(game.getPlayerCount() == 0, "rejection leaves count unchanged");
     check(game.addPlayer(exact), "maximum length accepted");

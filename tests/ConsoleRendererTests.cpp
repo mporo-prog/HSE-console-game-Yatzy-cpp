@@ -43,8 +43,8 @@ int main() {
     output.clear();
     renderer.showResults(tie);
     ok = output.str().find("Ничья!") != std::string::npos &&
-         output.str().find("Анна: 5") != std::string::npos &&
-         output.str().find("Борис: 5") != std::string::npos && ok;
+         output.str().find("Анна — 5") != std::string::npos &&
+         output.str().find("Борис — 5") != std::string::npos && ok;
     output.str("");
     output.clear();
     Console::printPadded("Яцзы", 6);

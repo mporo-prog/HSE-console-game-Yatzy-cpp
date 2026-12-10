@@ -1,4 +1,5 @@
 #include "Game.h"
+#include "PlayerName.h"
 #include "ScoreCalculator.h"
 
 // ============================================================================
@@ -30,7 +31,7 @@ Game::Game() = default;
 
 bool Game::addPlayer(const char* name) {
     // 1. Базовые проверки валидности имени
-    if (name == nullptr || name[0] == '\0') {
+    if (!isValidPlayerName(name)) {
         return false;
     }
     // 2. Нельзя добавлять игроков, если игра уже началась или лимит исчерпан
@@ -390,14 +391,7 @@ bool Game::restoreState(const GameState& state) {
     // Проверка имён: непустые, уникальные, валидная длина
     for (std::size_t p = 0; p < state.playerCount; ++p) {
         const char* name = state.playerNames[p];
-        if (name[0] == '\0') {
-            return false;
-        }
-        std::size_t length = 0;
-        while (length < Player::MAX_NAME_SIZE && name[length] != '\0') {
-            ++length;
-        }
-        if (length >= Player::MAX_NAME_SIZE) {
+        if (!isValidPlayerName(name)) {
             return false;
         }
         // Проверка уникальности среди предыдущих
@@ -582,8 +576,8 @@ bool Game::isValidScore(Category category, int score) {
         case Category::Fives:         return score <= 25 && score % 5 == 0;
         case Category::Sixes:         return score <= 30 && score % 6 == 0;
         case Category::ThreeOfAKind:
-        case Category::FourOfAKind:
-        case Category::Chance:        return score == 0 || (score >= 5 && score <= 30);
+        case Category::FourOfAKind:    return score == 0 || (score >= 5 && score <= 30);
+        case Category::Chance:        return score >= 5 && score <= 30;
         case Category::FullHouse:     return score == 0 || score == 25;
         case Category::SmallStraight: return score == 0 || score == 30;
         case Category::LargeStraight: return score == 0 || score == 40;

@@ -1,44 +1,224 @@
 #include "Menu.h"
 #include "Console.h"
+#include "Theme.h"
+#include <sstream>
+#include <string>
+#include "SaveManager.h"
+#include "HighScores.h"
+#include <filesystem>
 
 #include <iostream>
 
 namespace {
+constexpr const char* SAVE_PATH = "yatzy_save.txt";
 void showError(const char* message) {
-    Console::printColored(message, ConsoleColor::Red);
+    Console::printColored(message, Theme::get(ColorRole::Error));
     std::cout << '\n';
 }
 }
 
 Menu::Menu(Game& game) : m_game(game) {}
 
+namespace {
+void option(int number, const char* text, ColorRole role) {
+    Theme::Scope color(role);
+    std::cout << number << " — " << text << '\n';
+}
+void commands() {
+    Theme::Scope color(ColorRole::Commands);
+    std::cout << "Команды: меню / выход (menu / exit)\n";
+}
+}
+
 void Menu::run() {
+    if (!Theme::load()) {
+        Theme::reset();
+        showError("Не удалось прочитать настройки цветов. Используются стандартные цвета.");
+    }
     while (true) {
         try {
-            std::cout << "\n=== Яцзы ===\n1 — Новая игра\n2 — Выход\n"
-                         "Команды: меню / выход (menu / exit)\n";
-            if (m_reader.readInt("Действие: ", 1, 2) == 2) {
-                throw ExitRequested{};
-            }
+            std::cout << "\n============== ЯЦЗЫ ==============\n";
+            option(1, "Новая игра", ColorRole::NewGame);
+            option(2, "Загрузить игру", ColorRole::LoadGame);
+            option(3, "Таблица рекордов", ColorRole::Records);
+            option(4, "Правила игры", ColorRole::Rules);
+            option(5, "Правила сохранения", ColorRole::SaveRules);
+            option(6, "Настройка цветов", ColorRole::Settings);
+            option(7, "Удалить сохранение", ColorRole::DeleteSave);
+            option(8, "Выход", ColorRole::Exit);
+            commands();
+            const int action = m_reader.readInt("Действие: ", 1, 8);
+            if (action == 8) throw ExitRequested{};
+            if (action == 7) { deleteSave(); continue; }
+            if (action == 3) { showHighScores(); continue; }
+            if (action == 4) { showRules(false); continue; }
+            if (action == 5) { showSaveRules(); continue; }
+            if (action == 6) { configureColors(); continue; }
             try {
-                newGame();
+                m_newRequested = false;
+                if (action == 1) newGame();
+                else loadGame();
+                while (m_newRequested) {
+                    m_newRequested = false;
+                    newGame();
+                }
             } catch (const MenuRequested&) {
-                m_game.interruptGame();
-                std::cout << "Возврат в главное меню. Партия не сохраняется.\n";
+                if (!m_game.isGameOver()) m_game.interruptGame();
+                std::cout << "Возврат в главное меню. Изменения после последнего сохранения не сохраняются.\n";
             }
         } catch (const MenuRequested&) {
-            // Уже в главном меню: просто показать его снова.
+            // Уже в главном меню.
         }
     }
 }
 
+bool Menu::showRules(bool beforeGame) {
+    std::cout << "\n============= ПРАВИЛА ИГРЫ =============\n\n"
+        "В игре участвуют от 2 до 6 игроков.\n"
+        "Партия состоит из 13 раундов. За один ход\n"
+        "игрок может бросить пять кубиков до трёх раз,\n"
+        "фиксируя нужные кубики и перебрасывая остальные.\n\n"
+        "В конце хода игрок выбирает свободную категорию\n"
+        "и записывает в неё набранные очки. Если комбинация\n"
+        "не соответствует категории, записывается 0.\n"
+        "Каждую категорию можно заполнить только один раз.\n\n"
+        "В верхней части таблицы суммируются кубики соответствующего значения.\n"
+        "Тройка и каре — сумма всех кубиков при наличии не менее трёх или четырёх одинаковых.\n"
+        "Фул-хаус (три одинаковых и два других) — 25 очков. Малый стрит\n"
+        "(четыре значения подряд) — 30, большой стрит (пять подряд) — 40,\n"
+        "Яцзы (пять одинаковых) — 50 очков.\n"
+        "Шанс — сумма всех кубиков.\n\n"
+        "Если сумма очков верхней части таблицы составляет\n"
+        "63 или больше, начисляется бонус в 35 очков.\n\n"
+        "Побеждает игрок, набравший наибольшее количество\n"
+        "очков по итогам 13 раундов. При равенстве\n"
+        "максимального количества очков объявляется ничья.\n\n";
+    if (beforeGame) option(1, "Продолжить", ColorRole::NewGame);
+    option(0, "Вернуться в меню", ColorRole::Commands);
+    return m_reader.readInt("Действие: ", 0, beforeGame ? 1 : 0) == 1;
+}
+
+void Menu::showSaveRules() {
+    std::cout << "\n========== ПРАВИЛА СОХРАНЕНИЯ ==========\n\n"
+        "Игрок может сохранить текущую партию во время\n"
+        "своего хода. Сохраняются имена игроков, очки,\n"
+        "номер раунда, текущий игрок, номер броска,\n"
+        "значения кубиков и их фиксация.\n\n"
+        "Загрузить сохранённую партию можно из главного\n"
+        "меню, даже после закрытия программы.\n\n"
+        "Новое сохранение заменяет предыдущее.\n"
+        "Удалить сохранённую партию можно из главного меню.\n"
+        "Действия после последнего сохранения теряются\n"
+        "при выходе из партии.\n\n"
+        "После завершения сохранённой партии её файл\n"
+        "удаляется, а результаты игроков автоматически\n"
+        "записываются в таблицу рекордов.\n\n";
+    option(0, "Вернуться в меню", ColorRole::Commands);
+    m_reader.readInt("Действие: ", 0, 0);
+}
+
+void Menu::deleteSave() {
+    std::error_code error;
+    const auto status = std::filesystem::symlink_status(SAVE_PATH, error);
+    if (status.type() == std::filesystem::file_type::not_found) {
+        std::cout << "Нет сохранённой партии.\n";
+        return;
+    }
+    if (error || !std::filesystem::is_regular_file(status)) {
+        showError("Не удалось получить доступ к файлу сохранения.");
+        return;
+    }
+    std::cout << "Удалить сохранённую партию?\nВосстановить её будет невозможно.\n";
+    option(1, "Удалить", ColorRole::DeleteSave);
+    option(0, "Отмена", ColorRole::Commands);
+    if (m_reader.readInt("Действие: ", 0, 1) == 0) {
+        std::cout << "Удаление отменено.\n";
+        return;
+    }
+    if (!std::filesystem::remove(SAVE_PATH, error) || error) {
+        showError("Не удалось удалить сохранение.");
+        return;
+    }
+    m_hasCheckpoint = false;
+    std::cout << "Сохранённая партия удалена.\n";
+}
+
+void Menu::configureColors() {
+    while (true) {
+        std::cout << "\n========== НАСТРОЙКА ЦВЕТОВ ==========\n";
+        for (std::size_t i = 0; i < Theme::ROLE_COUNT; ++i) {
+            const auto role = static_cast<ColorRole>(i);
+            Theme::Scope color(role);
+            std::cout << i + 1 << " — " << Theme::label(role) << " ("
+                      << Theme::colorLabel(static_cast<int>(Theme::get(role))) << ")\n";
+        }
+        const int resetNumber = static_cast<int>(Theme::ROLE_COUNT) + 1;
+        option(resetNumber, "Сбросить цвета", ColorRole::Settings);
+        option(0, "Вернуться в меню", ColorRole::Commands);
+        const int choice = m_reader.readInt("Элемент: ", 0, resetNumber);
+        if (choice == 0) return;
+        if (choice == resetNumber) Theme::reset();
+        else {
+            const auto role = static_cast<ColorRole>(choice - 1);
+            for (int i = 0; i < Theme::COLOR_COUNT; ++i) {
+                Console::setColor(static_cast<ConsoleColor>(i));
+                std::cout << i + 1 << " — " << Theme::colorLabel(i) << '\n';
+                Console::resetColor();
+            }
+            option(0, "Назад", ColorRole::Commands);
+            const int selected = m_reader.readInt("Цвет: ", 0, Theme::COLOR_COUNT);
+            if (selected == 0) continue;
+            Theme::set(role, static_cast<ConsoleColor>(selected - 1));
+        }
+        if (Theme::save()) std::cout << "Настройки цветов сохранены.\n";
+        else showError("Не удалось сохранить настройки цветов.");
+    }
+}
+
 void Menu::newGame() {
+    if (!showRules(true)) return;
+    m_hasCheckpoint = false;
     m_game.reset();
     readPlayers();
     if (!m_game.startNewGame()) {
         showError("Не удалось начать игру.");
         return;
     }
+    playGame();
+}
+
+void Menu::loadGame() {
+    GameState state{};
+    const auto result = SaveManager::load(SAVE_PATH, state);
+    if (result != SaveResult::Ok) {
+        showError(SaveManager::messageFor(result));
+        return;
+    }
+    if (!m_game.restoreState(state)) {
+        showError("Не удалось восстановить партию.");
+        return;
+    }
+    m_hasCheckpoint = true;
+    std::cout << "Партия загружена.\n";
+    playGame();
+}
+
+void Menu::saveGame() {
+    GameState state{};
+    if (!m_game.getState(state)) {
+        showError("Нет активной партии для сохранения.");
+        return;
+    }
+    const auto result = SaveManager::save(state, SAVE_PATH);
+    if (result != SaveResult::Ok) {
+        showError(SaveManager::messageFor(result));
+        return;
+    }
+    m_hasCheckpoint = true;
+    std::cout << "Партия сохранена: " << SAVE_PATH << '\n';
+}
+
+void Menu::playGame() {
     while (!m_game.isGameOver()) {
         if (!playTurn()) {
             m_game.interruptGame();
@@ -46,6 +226,58 @@ void Menu::newGame() {
         }
     }
     m_renderer.showResults(m_game);
+    recordResults();
+    option(1, "Новая игра", ColorRole::NewGame);
+    option(2, "Главное меню", ColorRole::Commands);
+    option(3, "Выход", ColorRole::Exit);
+    const int action = m_reader.readInt("Действие: ", 1, 3);
+    if (action == 3) throw ExitRequested{};
+    m_newRequested = action == 1;
+}
+
+void Menu::recordResults() {
+    // Погашаем сохранение этой партии до записи рекордов, чтобы её
+    // нельзя было завершить повторно из того же файла.
+    if (m_hasCheckpoint) {
+        std::error_code error;
+        std::filesystem::remove(SAVE_PATH, error);
+        if (error) {
+            showError("Не удалось удалить завершённое сохранение; рекорды не записаны.");
+            return;
+        }
+        m_hasCheckpoint = false;
+    }
+    HighScores scores;
+    if (!scores.load()) {
+        showError("Не удалось прочитать таблицу рекордов; прежний файл не изменён.");
+        return;
+    }
+    for (std::size_t i = 0; i < m_game.getPlayerCount(); ++i) {
+        if (!scores.addScore(m_game.getPlayerName(i), m_game.getFinalScore(i))) {
+            showError("Не удалось добавить результат.");
+            return;
+        }
+    }
+    if (!scores.save()) showError("Не удалось записать таблицу рекордов.");
+    else std::cout << "Результаты сохранены в таблице рекордов.\n";
+}
+
+void Menu::showHighScores() {
+    HighScores scores;
+    if (!scores.load()) {
+        showError("Не удалось прочитать таблицу рекордов.");
+        return;
+    }
+    std::cout << "Таблица рекордов (топ-10):\n";
+    if (scores.getCount() == 0) std::cout << "Пока нет рекордов.\n";
+    for (std::size_t i = 0; i < scores.getCount(); ++i) {
+        const auto& entry = scores.getTopScores()[i];
+        const ColorRole rank[] = {ColorRole::First, ColorRole::Second, ColorRole::Third};
+        Theme::Scope color(i < 3 ? rank[i] : ColorRole::OtherRecords);
+        std::cout << i + 1 << ". " << entry.name << " — " << entry.score << '\n';
+    }
+    option(0, "Вернуться в меню", ColorRole::Commands);
+    m_reader.readInt("Действие: ", 0, 0);
 }
 
 void Menu::readPlayers() {
@@ -53,8 +285,9 @@ void Menu::readPlayers() {
         static_cast<int>(Game::MIN_PLAYERS), static_cast<int>(Game::MAX_PLAYERS));
     for (int i = 0; i < count;) {
         char name[Game::NAME_BUFFER_SIZE]{};
-        std::cout << "Игрок " << i + 1 << '\n';
-        m_reader.readLine("Имя: ", name, sizeof name);
+        const auto prompt = std::string("Имя игрока ") + std::to_string(i + 1) + ": ";
+        { Theme::Scope color(ColorRole::Name); std::cout << prompt; }
+        m_reader.readLine("", name, sizeof name);
         if (m_game.addPlayer(name)) {
             ++i;
         } else {
@@ -64,52 +297,101 @@ void Menu::readPlayers() {
 }
 
 bool Menu::playTurn() {
-    std::cout << "\nРаунд " << m_game.getRoundNumber() << '/' << Game::ROUND_COUNT << '\n';
-    if (!m_game.rollDice()) {
+    if (m_game.getRollNumber() == 0 && !m_game.rollDice()) {
         showError("Не удалось выполнить первый бросок.");
         return false;
     }
     while (true) {
-        m_renderer.showDice(m_game);
+        std::cout << '\n';
         m_renderer.showScoreCard(m_game);
+        m_renderer.showDice(m_game);
+        std::cout << "---------------------------------------------------------\n";
         if (!m_game.canRollAgain()) {
             std::cout << "Лимит бросков исчерпан. Выберите категорию.\n";
-            if (chooseCategory()) return true;
+            option(3, "Записать очки", ColorRole::Commit);
+            option(4, "Сохранить игру", ColorRole::Save);
+            commands();
+            if (m_reader.readInt("Действие: ", 3, 4) == 4) saveGame();
+            else if (chooseCategory()) return true;
             continue;
         }
-        std::cout << "1 — Фиксация кубика\n2 — Переброс\n3 — Записать очки\n";
-        const int action = m_reader.readInt("Действие: ", 1, 3);
-        if (action == 1) toggleDie();
+        option(1, "Фиксация кубиков", ColorRole::Hold);
+        option(2, "Переброс", ColorRole::Reroll);
+        option(3, "Записать очки", ColorRole::Commit);
+        option(4, "Сохранить игру", ColorRole::Save);
+        commands();
+        const int action = m_reader.readInt("Действие: ", 1, 4);
+        if (action == 1) toggleDice();
         else if (action == 2) {
             if (!m_game.rollDice()) showError("Переброс невозможен.");
-        } else if (chooseCategory()) return true;
+        } else if (action == 4) saveGame();
+        else if (chooseCategory()) return true;
     }
 }
 
-void Menu::toggleDie() {
-    const int number = m_reader.readInt("Номер кубика: ", 1, static_cast<int>(Game::DICE_COUNT));
-    const auto index = static_cast<std::size_t>(number - 1);
-    if (!m_game.setDieHeld(index, !m_game.isDieHeld(index))) {
+void Menu::toggleDice() {
+    char input[INPUT_BUFFER_SIZE]{};
+    m_reader.readLine("Введите номера кубиков через пробел для изменения фиксации (0 — снять все): ", input, sizeof input);
+    bool flags[Game::DICE_COUNT]{};
+    bool selected[Game::DICE_COUNT]{};
+    for (std::size_t i = 0; i < Game::DICE_COUNT; ++i) {
+        flags[i] = m_game.isDieHeld(i);
+    }
+    std::istringstream stream(input);
+    std::string token;
+    bool any = false;
+    bool clear = false;
+    while (stream >> token) {
+        int number = 0;
+        if (!InputParsing::parseInt(token.c_str(), number) || number < 0 ||
+            number > static_cast<int>(Game::DICE_COUNT) || clear ||
+            (number == 0 && any)) {
+            showError("Некорректный номер кубика.");
+            return;
+        }
+        if (number == 0) clear = true;
+        else {
+            const auto index = static_cast<std::size_t>(number - 1);
+            if (selected[index]) { showError("Номер кубика повторяется."); return; }
+            selected[index] = true;
+            flags[index] = !flags[index];
+        }
+        any = true;
+    }
+    if (!any) { showError("Введите хотя бы один номер кубика или 0."); return; }
+    if (clear) {
+        for (auto& held : flags) held = false;
+    }
+    if (!m_game.setHeldFlags(flags, Game::DICE_COUNT)) {
         showError("Не удалось изменить фиксацию.");
+        return;
+    }
+    Theme::Scope color(ColorRole::HeldDice);
+    bool hasHeld = false;
+    for (bool held : flags) if (held) hasHeld = true;
+    if (!hasHeld) std::cout << "Все фиксации сняты.\n";
+    else {
+        std::cout << "Зафиксированы кубики:";
+        for (std::size_t i = 0; i < Game::DICE_COUNT; ++i)
+            if (flags[i]) std::cout << ' ' << i + 1;
+        std::cout << ". Остальные свободны.\n";
     }
 }
 
 bool Menu::chooseCategory() {
-    Category categories[CATEGORY_COUNT]{};
-    const auto count = m_game.getFreeCategories(categories, CATEGORY_COUNT);
-    if (count == 0) {
-        showError("Нет свободных категорий.");
-        throw MenuRequested{};
-    }
-    for (std::size_t i = 0; i < count; ++i) {
-        std::cout << i + 1 << " — " << getCategoryName(categories[i])
-                  << " (" << m_game.previewScore(categories[i]) << ")\n";
-    }
-    const int choice = m_reader.readInt("Категория (0 — назад): ", 0, static_cast<int>(count));
+    const int choice = m_reader.readInt("Введите номер категории (1–13, 0 — назад): ", 0, CATEGORY_COUNT);
     if (choice == 0) return false;
-    if (!m_game.commitScore(categories[static_cast<std::size_t>(choice - 1)])) {
+    const auto category = static_cast<Category>(choice - 1);
+    if (!m_game.isCategoryFree(category)) {
+        showError("Категория уже занята.");
+        return false;
+    }
+    const int score = m_game.previewScore(category);
+    if (!m_game.commitScore(category)) {
         showError("Не удалось записать очки.");
         return false;
     }
+    Theme::Scope color(ColorRole::Score);
+    std::cout << "В категорию " << getCategoryName(category) << " записано " << score << " очков.\n";
     return true;
 }

@@ -1,34 +1,19 @@
 ﻿
 #include "HighScores.h"
 #include "Text.h"
+#include "PlayerName.h"
+#include "StorageFile.h"
 
 #include <charconv>
 #include <filesystem>
 #include <fstream>
 #include <system_error>
+#include <string_view>
 
 namespace {
 
-constexpr const char* FILE_NAME = "highscores.txt";
+constexpr const char* FILE_NAME = "yatzy_highscores.txt";
 constexpr const char* FILE_HEADER = "YATZY_HIGHSCORES";
-
-bool isValidName(const char* name) {
-    if (name == nullptr || name[0] == '\0') {
-        return false;
-    }
-
-    for (std::size_t i = 0; i < 64; ++i) {
-        if (name[i] == '\0') {
-            return true;
-        }
-
-        if (name[i] == '\n' || name[i] == '\r') {
-            return false;
-        }
-    }
-
-    return false;
-}
 
 bool parseNumber(const char* text, int& number) {
     const char* end = text;
@@ -46,8 +31,22 @@ bool parseNumber(const char* text, int& number) {
 }
 
 bool HighScores::addScore(const char* name, int score) {
-    if (!isValidName(name) || score < 0) {
+    if (!isValidPlayerName(name) || score < 0) {
         return false;
+    }
+
+    // Один рекорд на точное имя: худший или равный результат ничего не меняет.
+    const std::string_view playerName(name);
+    for (std::size_t i = 0; i < m_count; ++i) {
+        if (playerName != m_scores[i].name) continue;
+        if (score <= m_scores[i].score) return true;
+        // Удаляем старую запись перед повторной вставкой в порядке очков.
+        for (std::size_t j = i + 1; j < m_count; ++j) {
+            m_scores[j - 1] = m_scores[j];
+        }
+        --m_count;
+        m_scores[m_count] = {};
+        break;
     }
 
     std::size_t position = 0;
@@ -89,22 +88,12 @@ std::size_t HighScores::getCount() const {
 }
 
 bool HighScores::save() const {
-    std::ofstream file(FILE_NAME);
-
-    if (!file.is_open()) {
-        return false;
-    }
-
-    file << FILE_HEADER << '\n';
-    file << m_count << '\n';
-
-    for (std::size_t i = 0; i < m_count; ++i) {
-        file << m_scores[i].score << '\n';
-        file << m_scores[i].name << '\n';
-    }
-
-    file.flush();
-    return file.good();
+    return StorageFile::write(FILE_NAME, [this](std::ostream& file) {
+        file << FILE_HEADER << '\n' << m_count << '\n';
+        for (std::size_t i = 0; i < m_count; ++i) {
+            file << m_scores[i].score << '\n' << m_scores[i].name << '\n';
+        }
+    });
 }
 
 bool HighScores::load() {
@@ -121,7 +110,7 @@ bool HighScores::load() {
         return true;
     }
 
-    std::ifstream file(FILE_NAME);
+    std::ifstream file(FILE_NAME, std::ios::binary);
 
     if (!file.is_open()) {
         return false;
@@ -129,7 +118,7 @@ bool HighScores::load() {
 
     char header[64]{};
 
-    if (!file.getline(header, sizeof(header))) {
+    if (!StorageFile::readLine(file, header, sizeof(header))) {
         return false;
     }
 
@@ -148,7 +137,7 @@ bool HighScores::load() {
     char numberLine[32]{};
     int count = 0;
 
-    if (!file.getline(numberLine, sizeof(numberLine)) ||
+    if (!StorageFile::readLine(file, numberLine, sizeof(numberLine)) ||
         !parseNumber(numberLine, count) ||
         count < 0 ||
         count > static_cast<int>(MAX_SCORES)) {
@@ -162,9 +151,9 @@ bool HighScores::load() {
         char name[64]{};
         int score = 0;
 
-        if (!file.getline(scoreLine, sizeof(scoreLine)) ||
+        if (!StorageFile::readLine(file, scoreLine, sizeof(scoreLine)) ||
             !parseNumber(scoreLine, score) ||
-            !file.getline(name, sizeof(name)) ||
+            !StorageFile::readLine(file, name, sizeof(name)) ||
             !temporary.addScore(name, score)) {
             return false;
         }

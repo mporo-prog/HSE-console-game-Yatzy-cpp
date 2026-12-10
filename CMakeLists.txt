@@ -50,6 +50,7 @@ add_library(yatzy_ui STATIC
         src/InputReader.cpp
         src/ConsoleRenderer.cpp
         src/Menu.cpp
+        src/Theme.cpp
 )
 
 target_include_directories(yatzy_ui PUBLIC include)
@@ -90,11 +91,15 @@ target_link_libraries(game_tests PRIVATE yatzy_core)
 yatzy_set_warnings(game_tests)
 add_test(NAME game COMMAND game_tests)
 
-# Раскомментировать, когда появится tests/SaveManagerTests.cpp (после 8.12):
-# add_executable(save_manager_tests tests/SaveManagerTests.cpp)
-# target_link_libraries(save_manager_tests PRIVATE yatzy_core)
-# yatzy_set_warnings(save_manager_tests)
-# add_test(NAME save_manager COMMAND save_manager_tests)
+add_executable(save_manager_tests tests/SaveManagerTests.cpp)
+target_link_libraries(save_manager_tests PRIVATE yatzy_core)
+yatzy_set_warnings(save_manager_tests)
+add_test(NAME save_manager COMMAND save_manager_tests)
+
+add_executable(high_scores_tests tests/HighScoresTests.cpp)
+target_link_libraries(high_scores_tests PRIVATE yatzy_core)
+yatzy_set_warnings(high_scores_tests)
+add_test(NAME high_scores COMMAND high_scores_tests)
 
 # --- Тесты интерфейса (Новикова Полина) ---
 
@@ -126,3 +131,7 @@ yatzy_set_warnings(console_check)
 add_executable(menu_check tools/MenuCheck.cpp)
 target_link_libraries(menu_check PRIVATE yatzy_ui)
 yatzy_set_warnings(menu_check)
+add_executable(theme_tests tests/ThemeTests.cpp)
+target_link_libraries(theme_tests PRIVATE yatzy_ui)
+yatzy_set_warnings(theme_tests)
+add_test(NAME theme COMMAND theme_tests)

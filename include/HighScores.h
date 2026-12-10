@@ -15,7 +15,7 @@ class HighScores {
         bool load();
         /// Сохраняет рекорд в файл
         bool save() const;
-        /// Добавляет результат игрока и возращает False при неверных данных
+        /// Хранит лучший результат каждого точного имени; false при неверных данных
         bool addScore(const char* name, int score);
         /// Возвращает сохраненные рекорды
         const std::array<HighScoreEntry, MAX_SCORES>& getTopScores() const;
