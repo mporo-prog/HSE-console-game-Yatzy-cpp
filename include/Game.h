@@ -1,13 +1,11 @@
 #pragma once
 
 #include <cstddef>
-
 #include "Category.h"
 #include "DiceSet.h"
 #include "Player.h"
 #include "Text.h"
 #include "GameState.h"
-
 
 /// Игровой процесс: игроки, раунды, ход из трёх бросков, запись очков.
 /// Ввод и вывод не делает — это InputReader и ConsoleRenderer.
@@ -44,6 +42,11 @@ public:
     /// dieIndex — номер кубика 0…DICE_COUNT-1, held — отложить или вернуть.
     /// Возвращает false при неверном индексе, если броска ещё не было, или партия завершена/прервана.
     bool setDieHeld(std::size_t dieIndex, bool held);
+
+    /// Пакетная заморозка кубиков: принимает массив из DICE_COUNT флагов.
+    /// Все кубики фиксируются или освобождаются одновременно.
+    /// Возвращает false при неверном размере массива, если броска не было, или партия завершена/прервана.
+    bool setHeldFlags(const bool* heldFlags, std::size_t count);
 
     /// Можно ли бросать ещё: партия идёт, не прервана, бросков меньше MAX_ROLLS.
     bool canRollAgain() const;
@@ -113,7 +116,7 @@ public:
 
     /// Делает снимок текущего состояния партии в структуру GameState.
     /// Все данные копируются через безопасные функции (Text::copy).
-    /// Возвращает false, если партия не начата.
+    /// Возвращает false, если партия не начата или уже завершена.
     bool getState(GameState& outState) const;
 
     /// Восстанавливает партию из снимка GameState.
@@ -146,6 +149,9 @@ private:
 
     /// Проверяет, что категория находится в диапазоне Ones..Chance.
     static bool isValidCategory(Category category);
+
+    /// Проверяет, что число очков может быть записано в выбранную графу.
+    static bool isValidScore(Category category, int score);
 
     /// Применяет проверенное состояние из GameState к игре.
     /// Вызывается из restoreState только после успешной валидации.

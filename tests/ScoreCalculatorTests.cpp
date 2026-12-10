@@ -174,6 +174,17 @@ void testInvalidDice() {
     }
 }
 
+/// Проверяет перестановки для каждой категории и неверные enum.
+void testAllCategoriesAndInvalidEnum() {
+    const Dice dice{1, 2, 3, 4, 5};
+    const int expected[] = {1, 2, 3, 4, 5, 0, 0, 0, 0, 30, 40, 0, 15};
+    for (std::size_t i = 0; i < CATEGORY_COUNT_FOR_TESTS; ++i) {
+        checkAllOrders("все категории", dice, static_cast<Category>(i), expected[i]);
+    }
+    check({"неверная категория", dice, static_cast<Category>(-1), 0});
+    check({"неверная категория", dice, static_cast<Category>(CATEGORY_COUNT_FOR_TESTS), 0});
+}
+
 }  // namespace
 
 int main() {
@@ -183,6 +194,7 @@ int main() {
     testStraights();
     testYatzyAndChance();
     testInvalidDice();
+    testAllCategoriesAndInvalidEnum();
 
     std::cout << "ScoreCalculator: пройдено " << g_passed << ", ошибок " << g_failed << '\n';
     return g_failed == 0 ? 0 : 1;

@@ -1,5 +1,4 @@
-﻿
-#include "../include/DiceSet.h"
+﻿#include "../include/DiceSet.h"
 
 #include <chrono>
 
@@ -60,6 +59,21 @@ void DiceSet::resetDice() {
 const std::array<int, DiceSet::DICE_COUNT>&
 DiceSet::getDice() const {
     return m_values;
+}
+
+bool DiceSet::restoreDice(const std::array<int, DICE_COUNT>& values,
+                          const std::array<bool, DICE_COUNT>& held) {
+    // Валидация: все значения должны быть в диапазоне 1…6
+    for (std::size_t i = 0; i < DICE_COUNT; ++i) {
+        if (values[i] < 1 || values[i] > 6) {
+            return false;
+        }
+    }
+
+    // Применяем значения и фиксации
+    m_values = values;
+    m_held = held;
+    return true;
 }
 
 bool DiceSet::isValidIndex(int index) {

@@ -333,6 +333,19 @@ void testIsComplete() {
     );
 }
 
+/// Некорректная категория не изменяет существующие записи.
+void testInvalidCategory() {
+    ScoreCard card;
+    card.setScore(Category::Ones, 3);
+    for (const Category invalid : {static_cast<Category>(-1), static_cast<Category>(CATEGORY_COUNT)}) {
+        checkBool("неверная графа не заполнена", card.isFilled(invalid), false);
+        checkEqual("неверная графа возвращает -1", card.getScore(invalid), -1);
+        checkBool("запись в неверную графу отклоняется", card.setScore(invalid, 10), false);
+        checkEqual("итог не изменился", card.getTotalScore(), 3);
+    }
+    checkEqual("исходная запись сохранена", card.getScore(Category::Ones), 3);
+}
+
 } // namespace
 
 int main() {
@@ -342,6 +355,7 @@ int main() {
     testUpperBonus();
     testTotalScore();
     testIsComplete();
+    testInvalidCategory();
 
     std::cout << "ScoreCard: пройдено "
               << g_passed
