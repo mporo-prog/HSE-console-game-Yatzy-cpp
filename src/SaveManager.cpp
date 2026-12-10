@@ -3,6 +3,8 @@
 #include "StorageFile.h"
 
 #include <fstream>
+#include <string_view>
+#include <algorithm>
 
 // ============================================================================
 // Вспомогательные функции для парсинга
@@ -83,6 +85,24 @@ static bool parseValues(char* line, int* values, std::size_t count) {
     return false;
 }
 
+/// Читает строку с ожидаемой подписью; старый формат не содержит подписей.
+static bool readField(std::istream& file, char* buffer, std::size_t capacity,
+                      bool labeled, std::string_view prefix) {
+    if (!StorageFile::readLine(file, buffer, capacity)) return false;
+    if (!labeled) return true;
+    const std::string_view line(buffer);
+    if (line.substr(0, prefix.size()) != prefix) return false;
+    const auto value = line.substr(prefix.size());
+    std::copy(value.begin(), value.end(), buffer);
+    buffer[value.size()] = '\0';
+    return true;
+}
+static bool readSeparator(std::istream& file, bool labeled) {
+    if (!labeled) return true;
+    char line[2]{};
+    return StorageFile::readLine(file, line, sizeof line) && line[0] == '\0';
+}
+
 // ============================================================================
 // Реализация SaveManager
 // ============================================================================
@@ -97,16 +117,17 @@ SaveResult SaveManager::save(const GameState& state, const char* filePath) {
     const bool saved = StorageFile::write(std::filesystem::u8path(filePath),
         [&state](std::ostream& file) {
     // Версия формата
-    file << "1\n";
+    file << "Версия формата: 1\n";
 
     // Число игроков
-    file << state.playerCount << "\n";
+    file << "Количество игроков: " << state.playerCount << "\n\n";
 
     // Имена игроков
     for (std::size_t p = 0; p < state.playerCount; ++p) {
         file << state.playerNames[p] << "\n";
     }
 
+    file << '\n';
     // Таблицы очков: 13 граф для каждого игрока
     for (std::size_t p = 0; p < state.playerCount; ++p) {
         for (int c = 0; c < CATEGORY_COUNT; ++c) {
@@ -119,11 +140,12 @@ SaveResult SaveManager::save(const GameState& state, const char* filePath) {
     }
 
     // Текущий игрок, раунд, номер броска
-    file << state.currentPlayerIndex << "\n";
-    file << state.roundNumber << "\n";
-    file << state.rollNumber << "\n";
+    file << "\nИндекс текущего игрока: " << state.currentPlayerIndex << "\n";
+    file << "Раунд: " << state.roundNumber << "\n";
+    file << "Бросок: " << state.rollNumber << "\n";
 
     // Значения кубиков
+    file << "Значения кубиков: ";
     for (std::size_t d = 0; d < GameState::DICE_COUNT; ++d) {
         file << state.diceValues[d];
         if (d < GameState::DICE_COUNT - 1) {
@@ -133,6 +155,7 @@ SaveResult SaveManager::save(const GameState& state, const char* filePath) {
     file << "\n";
 
     // Флаги фиксации
+    file << "Фиксация кубиков: ";
     for (std::size_t d = 0; d < GameState::DICE_COUNT; ++d) {
         file << (state.heldFlags[d] ? "1" : "0");
         if (d < GameState::DICE_COUNT - 1) {
@@ -163,13 +186,14 @@ SaveResult SaveManager::load(const char* filePath, GameState& outState) {
     if (!StorageFile::readLine(file, lineBuffer, sizeof(lineBuffer))) {
         return SaveResult::CorruptedFile;
     }
+    const bool labeled = std::string_view(lineBuffer) == "Версия формата: 1";
     int version = 0;
-    if (!parseInt(lineBuffer, version) || version != 1) {
+    if (!labeled && (!parseInt(lineBuffer, version) || version != 1)) {
         return SaveResult::CorruptedFile;
     }
 
     // Число игроков
-    if (!StorageFile::readLine(file, lineBuffer, sizeof(lineBuffer))) {
+    if (!readField(file, lineBuffer, sizeof(lineBuffer), labeled, "Количество игроков: ")) {
         return SaveResult::CorruptedFile;
     }
     int playerCount = 0;
@@ -177,6 +201,8 @@ SaveResult SaveManager::load(const char* filePath, GameState& outState) {
         return SaveResult::CorruptedFile;
     }
     tempState.playerCount = static_cast<std::size_t>(playerCount);
+
+    if (!readSeparator(file, labeled)) return SaveResult::CorruptedFile;
 
     // Имена игроков
     for (std::size_t p = 0; p < tempState.playerCount; ++p) {
@@ -187,6 +213,8 @@ SaveResult SaveManager::load(const char* filePath, GameState& outState) {
             return SaveResult::CorruptedFile;
         }
     }
+
+    if (!readSeparator(file, labeled)) return SaveResult::CorruptedFile;
 
     // Таблицы очков
     for (std::size_t p = 0; p < tempState.playerCount; ++p) {
@@ -203,8 +231,10 @@ SaveResult SaveManager::load(const char* filePath, GameState& outState) {
         }
     }
 
+    if (!readSeparator(file, labeled)) return SaveResult::CorruptedFile;
+
     // Текущий игрок
-    if (!StorageFile::readLine(file, lineBuffer, sizeof(lineBuffer))) {
+    if (!readField(file, lineBuffer, sizeof(lineBuffer), labeled, "Индекс текущего игрока: ")) {
         return SaveResult::CorruptedFile;
     }
     int currentPlayerIndex = 0;
@@ -216,7 +246,7 @@ SaveResult SaveManager::load(const char* filePath, GameState& outState) {
     tempState.currentPlayerIndex = static_cast<std::size_t>(currentPlayerIndex);
 
     // Раунд
-    if (!StorageFile::readLine(file, lineBuffer, sizeof(lineBuffer))) {
+    if (!readField(file, lineBuffer, sizeof(lineBuffer), labeled, "Раунд: ")) {
         return SaveResult::CorruptedFile;
     }
     int roundNumber = 0;
@@ -226,7 +256,7 @@ SaveResult SaveManager::load(const char* filePath, GameState& outState) {
     tempState.roundNumber = roundNumber;
 
     // Номер броска
-    if (!StorageFile::readLine(file, lineBuffer, sizeof(lineBuffer))) {
+    if (!readField(file, lineBuffer, sizeof(lineBuffer), labeled, "Бросок: ")) {
         return SaveResult::CorruptedFile;
     }
     int rollNumber = 0;
@@ -236,7 +266,7 @@ SaveResult SaveManager::load(const char* filePath, GameState& outState) {
     tempState.rollNumber = rollNumber;
 
     // Значения кубиков
-    if (!StorageFile::readLine(file, lineBuffer, sizeof(lineBuffer))) {
+    if (!readField(file, lineBuffer, sizeof(lineBuffer), labeled, "Значения кубиков: ")) {
         return SaveResult::CorruptedFile;
     }
     if (!parseValues(lineBuffer, tempState.diceValues, GameState::DICE_COUNT)) {
@@ -258,7 +288,7 @@ SaveResult SaveManager::load(const char* filePath, GameState& outState) {
     }
 
     // Флаги фиксации
-    if (!StorageFile::readLine(file, lineBuffer, sizeof(lineBuffer))) {
+    if (!readField(file, lineBuffer, sizeof(lineBuffer), labeled, "Фиксация кубиков: ")) {
         return SaveResult::CorruptedFile;
     }
     int flags[GameState::DICE_COUNT]{};

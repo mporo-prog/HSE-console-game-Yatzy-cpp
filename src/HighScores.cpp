@@ -8,6 +8,7 @@
 #include <filesystem>
 #include <fstream>
 #include <system_error>
+#include <string_view>
 
 namespace {
 
@@ -32,6 +33,20 @@ bool parseNumber(const char* text, int& number) {
 bool HighScores::addScore(const char* name, int score) {
     if (!isValidPlayerName(name) || score < 0) {
         return false;
+    }
+
+    // Один рекорд на точное имя: худший или равный результат ничего не меняет.
+    const std::string_view playerName(name);
+    for (std::size_t i = 0; i < m_count; ++i) {
+        if (playerName != m_scores[i].name) continue;
+        if (score <= m_scores[i].score) return true;
+        // Удаляем старую запись перед повторной вставкой в порядке очков.
+        for (std::size_t j = i + 1; j < m_count; ++j) {
+            m_scores[j - 1] = m_scores[j];
+        }
+        --m_count;
+        m_scores[m_count] = {};
+        break;
     }
 
     std::size_t position = 0;

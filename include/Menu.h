@@ -30,7 +30,12 @@ private:
     /// Выполняет один ход до записи очков.
     bool playTurn();
     /// Переключает фиксацию выбранного кубика.
-    void toggleDie();
+    void toggleDice();
+    bool showRules(bool beforeGame);
+    void showSaveRules();
+    void deleteSave();
+    void configureColors();
+    bool m_newRequested = false;
     /// Запрашивает свободную категорию и записывает очки.
     bool chooseCategory();
     Game& m_game;

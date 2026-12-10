@@ -36,7 +36,7 @@ int main() {
     const std::string longName(64, 'x');
     check(!scores.addScore(longName.c_str(), 2), "long name");
     check(scores.addScore("Первый", 100) && scores.addScore("Второй", 100), "equal scores");
-    for (int i = 1; i <= 8; ++i) check(scores.addScore("Player", i), "insert");
+    for (int i = 1; i <= 8; ++i) check(scores.addScore(("Player" + std::to_string(i)).c_str(), i), "insert");
     check(scores.getCount() == 10 && scores.getTopScores()[9].score == 1, "top ten");
     check(scores.addScore("Outside", 0) && scores.getTopScores()[9].score == 1, "outside top ten");
     check(std::string(scores.getTopScores()[0].name) == "Первый" &&
@@ -58,6 +58,17 @@ int main() {
         check(!restarted.load() && restarted.getCount() == 10 &&
               std::string(restarted.getTopScores()[0].name) == "Первый", "corrupt file unchanged");
     }
+    // Старые файлы с дублями также сводятся к одному максимуму.
+    put("YATZY_HIGHSCORES\n4\n250\nВалера\n190\nПолина\n280\nВалера\n200\nПолина\n");
+    check(restarted.load() && restarted.getCount() == 2 &&
+          restarted.getTopScores()[0].score == 280 &&
+          restarted.getTopScores()[1].score == 200, "legacy duplicates merged");
+    check(restarted.addScore("Валера", 210) && restarted.getTopScores()[0].score == 280, "lower ignored");
+    check(restarted.addScore("Полина", 300) && restarted.getCount() == 2 &&
+          std::string(restarted.getTopScores()[0].name) == "Полина" &&
+          restarted.getTopScores()[0].score == 300, "higher replaces and reorders");
+    check(restarted.addScore("Полина", 300) && restarted.getCount() == 2 &&
+          restarted.save() && restarted.load() && restarted.getCount() == 2, "equal and restart");
     put(valid);
     check(!StorageFile::write(PATH, [](std::ostream& out) {
         out << "partial";

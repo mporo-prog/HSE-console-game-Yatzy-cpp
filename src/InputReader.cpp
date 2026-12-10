@@ -7,6 +7,7 @@
 #include <system_error>
 
 #include "Console.h"
+#include "Theme.h"
 #include "Text.h"
 
 namespace
@@ -19,7 +20,7 @@ namespace
     /// Печатает сообщение об ошибке красным и переводит строку.
     void printError(const char* message)
     {
-        Console::printColored(message, ConsoleColor::Red);
+        Console::printColored(message, Theme::get(ColorRole::Error));
         std::cout << '\n';
     }
 
@@ -190,7 +191,7 @@ int InputReader::readInt(const char* prompt, int minValue, int maxValue)
         }
         if (value < minValue || value > maxValue)
         {
-            Console::setColor(ConsoleColor::Red);
+            Console::setColor(Theme::get(ColorRole::Error));
             std::cout << "Введите число от " << minValue << " до " << maxValue << '.';
             Console::resetColor();
             std::cout << '\n';

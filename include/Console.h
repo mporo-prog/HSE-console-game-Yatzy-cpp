@@ -16,7 +16,8 @@ enum class ConsoleColor
     Blue,
     Magenta,
     Cyan,
-    Gray
+    Gray,
+    White
 };
 
 /// Результат чтения строки с клавиатуры.
@@ -47,6 +48,8 @@ namespace Console
 
     /// Возвращает обычный цвет текста.
     void resetColor();
+    /// Основной цвет текста, к которому возвращается resetColor.
+    void setBaseColor(ConsoleColor color);
 
     /// Печатает текст указанным цветом и возвращает обычный цвет.
     void printColored(const char* utf8Text, ConsoleColor color);

@@ -27,6 +27,7 @@ namespace
     bool g_colorSupported = false;
     /// Цвета сейчас включены.
     bool g_colorEnabled = false;
+    ConsoleColor g_baseColor = ConsoleColor::Default;
 #ifdef _WIN32
     /// Исходный буфер std::cin, запомненный при запуске программы.
     /// В консоли Windows читаем через ReadConsoleW, а не через std::cin.
@@ -52,6 +53,7 @@ namespace
             case ConsoleColor::Magenta: return "\x1b[35m";
             case ConsoleColor::Cyan:    return "\x1b[36m";
             case ConsoleColor::Gray:    return "\x1b[90m";
+            case ConsoleColor::White:   return "\x1b[97m";
             case ConsoleColor::Default: break;
         }
         return "\x1b[0m";
@@ -253,7 +255,13 @@ namespace Console
 
     void resetColor()
     {
-        setColor(ConsoleColor::Default);
+        setColor(g_baseColor);
+    }
+
+    void setBaseColor(ConsoleColor color)
+    {
+        g_baseColor = color;
+        resetColor();
     }
 
     void printColored(const char* utf8Text, ConsoleColor color)

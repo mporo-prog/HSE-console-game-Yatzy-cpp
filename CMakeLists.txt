@@ -50,6 +50,7 @@ add_library(yatzy_ui STATIC
         src/InputReader.cpp
         src/ConsoleRenderer.cpp
         src/Menu.cpp
+        src/Theme.cpp
 )
 
 target_include_directories(yatzy_ui PUBLIC include)
@@ -130,3 +131,7 @@ yatzy_set_warnings(console_check)
 add_executable(menu_check tools/MenuCheck.cpp)
 target_link_libraries(menu_check PRIVATE yatzy_ui)
 yatzy_set_warnings(menu_check)
+add_executable(theme_tests tests/ThemeTests.cpp)
+target_link_libraries(theme_tests PRIVATE yatzy_ui)
+yatzy_set_warnings(theme_tests)
+add_test(NAME theme COMMAND theme_tests)

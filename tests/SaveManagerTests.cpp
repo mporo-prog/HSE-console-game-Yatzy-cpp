@@ -6,6 +6,7 @@
 #include <iostream>
 #include <string>
 #include <iterator>
+#include <sstream>
 
 namespace {
 int failures = 0;
@@ -55,6 +56,23 @@ int main() {
         check(restored.restoreState(loaded) && restored.getState(actual) && equal(expected, actual), "restore");
     }
     const auto valid = bytes("save.txt");
+    check(valid.find("Версия формата: 1\nКоличество игроков: 2\n\n") == 0 &&
+          valid.find("Индекс текущего игрока: 1") != std::string::npos &&
+          valid.find("Бросок: 3") != std::string::npos &&
+          valid.find("Значения кубиков: ") != std::string::npos &&
+          valid.find("Фиксация кубиков: ") != std::string::npos, "labeled format");
+    // Старый формат остаётся читаемым.
+    std::istringstream lines(valid);
+    std::string line, legacy;
+    while (std::getline(lines, line)) {
+        if (line.empty()) continue;
+        const auto separator = line.find(": ");
+        if (separator != std::string::npos) line = line.substr(separator + 2);
+        legacy += line + "\n";
+    }
+    put("legacy.txt", legacy);
+    check(SaveManager::load("legacy.txt", loaded) == SaveResult::Ok &&
+          equal(expected, loaded), "legacy format");
     std::string crlf;
     for (char ch : valid) {
         if (ch == '\n') crlf += '\r';
