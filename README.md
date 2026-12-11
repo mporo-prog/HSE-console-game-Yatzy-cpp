@@ -206,4 +206,4 @@ cmake --build build --config Debug
 
 ## Приложение 1. Исходный код
 
-[Репозиторий проекта, ветка polina-first-week](https://github.com/mporo-prog/HSE-console-game-Yatzy-cpp/tree/polina-first-week)
+[Репозиторий проекта](https://github.com/mporo-prog/HSE-console-game-Yatzy-cpp)
