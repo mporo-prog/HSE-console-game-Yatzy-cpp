@@ -1,24 +1,28 @@
 #pragma once
 
 #include <cstddef>
-
 #include "Category.h"
 #include "DiceSet.h"
 #include "Player.h"
 #include "Text.h"
 #include "GameState.h"
 
-
 /// Игровой процесс: игроки, раунды, ход из трёх бросков, запись очков.
 /// Ввод и вывод не делает — это InputReader и ConsoleRenderer.
 class Game {
 public:
     /// Размеры и лимиты партии. Открыты, чтобы интерфейс брал отсюда размеры буферов.
+    /// Количество кубиков в партии.
     static constexpr std::size_t DICE_COUNT = DiceSet::DICE_COUNT;
+    /// Минимальное число участников.
     static constexpr std::size_t MIN_PLAYERS = 2;
+    /// Максимальное число участников.
     static constexpr std::size_t MAX_PLAYERS = 6;
+    /// Ёмкость буфера имени игрока.
     static constexpr std::size_t NAME_BUFFER_SIZE = Player::MAX_NAME_SIZE;
+    /// Количество раундов партии.
     static constexpr int ROUND_COUNT = CATEGORY_COUNT;
+    /// Максимальное число бросков за ход.
     static constexpr int MAX_ROLLS = 3;
 
     /// Создаёт пустую партию: игроков нет, раунд 0, бросков 0.
@@ -44,6 +48,11 @@ public:
     /// dieIndex — номер кубика 0…DICE_COUNT-1, held — отложить или вернуть.
     /// Возвращает false при неверном индексе, если броска ещё не было, или партия завершена/прервана.
     bool setDieHeld(std::size_t dieIndex, bool held);
+
+    /// Пакетная заморозка кубиков: принимает массив из DICE_COUNT флагов.
+    /// Все кубики фиксируются или освобождаются одновременно.
+    /// Возвращает false при неверном размере массива, если броска не было, или партия завершена/прервана.
+    bool setHeldFlags(const bool* heldFlags, std::size_t count);
 
     /// Можно ли бросать ещё: партия идёт, не прервана, бросков меньше MAX_ROLLS.
     bool canRollAgain() const;
@@ -113,7 +122,7 @@ public:
 
     /// Делает снимок текущего состояния партии в структуру GameState.
     /// Все данные копируются через безопасные функции (Text::copy).
-    /// Возвращает false, если партия не начата.
+    /// Возвращает false, если партия не начата или уже завершена.
     bool getState(GameState& outState) const;
 
     /// Восстанавливает партию из снимка GameState.
@@ -129,7 +138,7 @@ private:
     void resetDiceForNewTurn();
 
     /// Записывает очки в таблицу текущего игрока.
-    /// Возвращает false, если запись не удалась (графa уже занята).
+    /// Возвращает false, если запись не удалась (графа уже занята).
     bool writeScore(Category category, int points);
 
     /// Проверяет, заполнены ли все графы у всех игроков.
@@ -141,15 +150,22 @@ private:
     /// Проверяет корректность индекса игрока.
     bool isValidPlayerIndex(std::size_t playerIndex) const;
 
-    /// Проверяет корректность индекса кубика. (Static по совету Clang-Tidy)
+    /// Проверяет корректность индекса кубика.
     static bool isValidDieIndex(std::size_t dieIndex);
 
     /// Проверяет, что категория находится в диапазоне Ones..Chance.
     static bool isValidCategory(Category category);
 
-    /// Применяет проверенное состояние из GameState к игре.
-    /// Вызывается из restoreState только после успешной валидации.
-    void applyState(const GameState& state);
+    /// Проверяет количество игроков, индекс хода, раунд и число бросков.
+    static bool isValidStateHeader(const GameState& state);
+    /// Проверяет значения кубиков и фиксацию до первого броска.
+    static bool areValidDice(const GameState& state);
+    /// Собирает временный массив игроков, проверяя имена и таблицы.
+    static bool restorePlayers(const GameState& state, Player (&players)[MAX_PLAYERS]);
+    /// Проверяет и восстанавливает таблицу одного игрока.
+    static bool restoreCard(const GameState& state, std::size_t player, ScoreCard& card);
+    /// Применяет полностью проверенное состояние.
+    void applyState(const GameState& state, const Player (&players)[MAX_PLAYERS], const DiceSet& dice);
 
     Player m_players[MAX_PLAYERS];
     std::size_t m_playerCount = 0;

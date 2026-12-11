@@ -1,35 +1,35 @@
-﻿
-#include "../include/DiceSet.h"
+﻿#include "DiceSet.h"
 
-#include <chrono>
+#include <cstdlib>
+#include <ctime>
 
 namespace {
-
-    /// Создаёт начальное значение для генератора случайных чисел.
-    std::mt19937::result_type makeSeed() {
-        const auto timeSeed =
-            static_cast<std::mt19937::result_type>(
-                std::chrono::steady_clock::now()
-                    .time_since_epoch().count()
-            );
-
-        return std::random_device{}() ^ timeSeed;
+/// Инициализирует общий генератор один раз за запуск программы.
+void seedRandom() {
+    static bool initialized = false;
+    if (!initialized) {
+        std::srand(static_cast<unsigned>(std::time(nullptr)));
+        initialized = true;
     }
-
+}
 }
 
-DiceSet::DiceSet() : m_generator(makeSeed()) {
+/// Создаёт набор и сразу бросает все кубики.
+DiceSet::DiceSet() {
+    seedRandom();
     roll();
 }
 
+/// Перебрасывает все незафиксированные кубики.
 void DiceSet::roll() {
-    for (std::size_t i = 0; i < m_values.size(); ++i) {
+    for (std::size_t i = 0; i < DICE_COUNT; ++i) {
         if (!m_held[i]) {
-            m_values[i] = m_distribution(m_generator);
+            m_values[i] = std::rand() % 6 + 1;
         }
     }
 }
 
+/// Фиксирует кубик с индексом от 0 до 4.
 bool DiceSet::holdDice(int index) {
     if (!isValidIndex(index)) {
         return false;
@@ -39,6 +39,7 @@ bool DiceSet::holdDice(int index) {
     return true;
 }
 
+/// Снимает фиксацию с кубика.
 bool DiceSet::releaseDice(int index) {
     if (!isValidIndex(index)) {
         return false;
@@ -48,20 +49,43 @@ bool DiceSet::releaseDice(int index) {
     return true;
 }
 
+/// Проверяет, зафиксирован ли кубик.
 bool DiceSet::isHeld(int index) const {
     return isValidIndex(index) &&
            m_held[static_cast<std::size_t>(index)];
 }
 
+/// Снимает фиксацию со всех кубиков.
 void DiceSet::resetDice() {
-    m_held.fill(false);
+    for (bool& held : m_held) held = false;
 }
 
-const std::array<int, DiceSet::DICE_COUNT>&
+/// Возвращает значения всех пяти кубиков.
+const DiceSet::Values&
 DiceSet::getDice() const {
     return m_values;
 }
 
+/// Восстанавливает значения и фиксации кубиков из снимка.
+/// Возвращает false, если какое-то значение вне диапазона 1…6.
+bool DiceSet::restoreDice(const Values& values,
+                          const Held& held) {
+    // Валидация: все значения должны быть в диапазоне 1…6
+    for (std::size_t i = 0; i < DICE_COUNT; ++i) {
+        if (values[i] < 1 || values[i] > 6) {
+            return false;
+        }
+    }
+
+    // Применяем значения и фиксации
+    for (int i = 0; i < DICE_COUNT; ++i) {
+        m_values[i] = values[i];
+        m_held[i] = held[i];
+    }
+    return true;
+}
+
+/// Проверяет, что индекс находится в диапазоне 0-4.
 bool DiceSet::isValidIndex(int index) {
     return index >= 0 && index < DICE_COUNT;
 }

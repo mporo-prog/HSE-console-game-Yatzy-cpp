@@ -7,10 +7,12 @@
 #include <system_error>
 
 #include "Console.h"
+#include "Theme.h"
 #include "Text.h"
 
 namespace
 {
+    /// Проверяет пробел или табуляцию для удаления по краям строки.
     bool isSpace(char ch)
     {
         return ch == ' ' || ch == '\t';
@@ -19,7 +21,7 @@ namespace
     /// Печатает сообщение об ошибке красным и переводит строку.
     void printError(const char* message)
     {
-        Console::printColored(message, ConsoleColor::Red);
+        Console::printColored(message, Theme::get(ColorRole::Error));
         std::cout << '\n';
     }
 
@@ -80,6 +82,7 @@ namespace
 
 namespace InputParsing
 {
+    /// Убирает пробелы и табуляции в начале и в конце строки (меняет саму строку).
     void trim(char* text)
     {
         std::size_t start = 0;
@@ -101,6 +104,8 @@ namespace InputParsing
         text[length] = '\0';
     }
 
+    /// Сравнивает строки UTF-8 без учёта регистра.
+    /// Понимает латиницу и кириллицу, включая «Ё». Другие буквы сравниваются как есть.
     bool equalsIgnoreCase(const char* left, const char* right)
     {
         std::size_t leftIndex = 0;
@@ -115,6 +120,8 @@ namespace InputParsing
         return left[leftIndex] == '\0' && right[rightIndex] == '\0';
     }
 
+    /// Переводит текст в целое число. Возвращает false, если это не число целиком
+    /// (например, "12а", "", "1 2") или оно не помещается в int.
     bool parseInt(const char* text, int& result)
     {
         const std::size_t length = Text::length(text);
@@ -134,22 +141,28 @@ namespace InputParsing
         return true;
     }
 
+    /// Возвращает true, если текст — команда «меню» (в любом регистре).
     bool isMenuCommand(const char* text)
     {
         return equalsIgnoreCase(text, MENU_COMMAND) || equalsIgnoreCase(text, MENU_COMMAND_LATIN);
     }
 
+    /// Возвращает true, если текст — команда «выход» (в любом регистре).
     bool isExitCommand(const char* text)
     {
         return equalsIgnoreCase(text, EXIT_COMMAND) || equalsIgnoreCase(text, EXIT_COMMAND_LATIN);
     }
 }
 
-void InputReader::readLine(const char* prompt, char* buffer, std::size_t capacity)
+/// Показывает подсказку prompt и читает строку в buffer (массив на capacity байт).
+/// Убирает пробелы по краям. Пустая строка допустима — проверяет вызывающий код.
+/// Если строка не помещается в буфер, сообщает об ошибке и спрашивает снова.
+/// Бросает MenuRequested или ExitRequested, если введена команда или ввод закрыт.
+void InputReader::readLine(const char* prompt, char* buffer, std::size_t capacity, ColorRole role)
 {
     while (true)
     {
-        std::cout << prompt;
+        { Theme::Scope color(role); std::cout << prompt; }
         const ReadStatus status = Console::readLine(buffer, capacity);
 
         if (status == ReadStatus::EndOfInput)
@@ -170,6 +183,9 @@ void InputReader::readLine(const char* prompt, char* buffer, std::size_t capacit
     }
 }
 
+/// Читает целое число от minValue до maxValue включительно.
+/// Переспрашивает, пока не введено корректное число.
+/// Бросает MenuRequested или ExitRequested, как readLine.
 int InputReader::readInt(const char* prompt, int minValue, int maxValue)
 {
     if (minValue > maxValue)
@@ -190,7 +206,7 @@ int InputReader::readInt(const char* prompt, int minValue, int maxValue)
         }
         if (value < minValue || value > maxValue)
         {
-            Console::setColor(ConsoleColor::Red);
+            Console::setColor(Theme::get(ColorRole::Error));
             std::cout << "Введите число от " << minValue << " до " << maxValue << '.';
             Console::resetColor();
             std::cout << '\n';
@@ -199,3 +215,8 @@ int InputReader::readInt(const char* prompt, int minValue, int maxValue)
         return value;
     }
 }
+
+/// Возвращает текстовое описание команды для обработки исключения.
+const char* MenuRequested::what() const noexcept { return "menu requested"; }
+/// Возвращает текстовое описание команды для обработки исключения.
+const char* ExitRequested::what() const noexcept { return "exit requested"; }

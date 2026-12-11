@@ -1,15 +1,15 @@
 ﻿#pragma once
 
-#include <array>
 #include <cstddef>
 #include "Category.h"
 
+/// Хранит 13 категорий игрока, проверяет запись и вычисляет итог.
 class ScoreCard {
 public:
     /// Возвращает true, если категория уже заполнена.
     bool isFilled(Category category) const;
 
-    /// Записывает очки в свободную категорию.
+    /// Записывает допустимые очки в свободную категорию.
     bool setScore(Category category, int score);
 
     /// Возвращает очки категории или -1, если она пустая.
@@ -18,7 +18,7 @@ public:
     /// Возвращает сумму первых шести категорий без бонуса.
     int getUpperSum() const;
 
-    /// Возвращает 35 при сумме верхней части от 63,
+    /// Возвращает 35 при сумме верхней части от 63, иначе 0.
     int getUpperBonus() const;
 
     /// Возвращает общую сумму очков с бонусом.
@@ -28,9 +28,11 @@ public:
     bool isComplete() const;
 
 private:
+    /// Проверяет допустимость очков для данной категории.
+    static bool isValidScore(Category category, int score);
     /// Преобразует категорию в индекс массива.
     static std::size_t toIndex(Category category);
 
-    std::array<int, CATEGORY_COUNT> m_scores{};
-    std::array<bool, CATEGORY_COUNT> m_filled{};
+    int m_scores[CATEGORY_COUNT]{};
+    bool m_filled[CATEGORY_COUNT]{};
 };

@@ -6,13 +6,15 @@
 
 #include <cstddef>
 #include <exception>
+#include "Theme.h"
 
 /// Команда, которую можно ввести на любом шаге, чтобы вернуться в меню.
 constexpr const char* MENU_COMMAND = "меню";
 /// Команда, которую можно ввести на любом шаге, чтобы выйти из игры.
 constexpr const char* EXIT_COMMAND = "выход";
-/// Те же команды латиницей — на случай, если включена английская раскладка.
+/// Команда возврата в меню при английской раскладке.
 constexpr const char* MENU_COMMAND_LATIN = "menu";
+/// Команда выхода при английской раскладке.
 constexpr const char* EXIT_COMMAND_LATIN = "exit";
 
 /// Размер буфера для одной строки ввода в байтах (вместе с '\0').
@@ -23,14 +25,16 @@ constexpr std::size_t INPUT_BUFFER_SIZE = 128;
 class MenuRequested : public std::exception
 {
 public:
-    const char* what() const noexcept override { return "menu requested"; }
+    /// Возвращает текстовое описание команды для обработки исключения.
+    const char* what() const noexcept override;
 };
 
 /// Бросается, когда игрок ввёл команду «выход» или закрыл ввод (EOF). Ловится в main.
 class ExitRequested : public std::exception
 {
 public:
-    const char* what() const noexcept override { return "exit requested"; }
+    /// Возвращает текстовое описание команды для обработки исключения.
+    const char* what() const noexcept override;
 };
 
 /// Чтение строк и чисел с проверкой.
@@ -41,7 +45,8 @@ public:
     /// Убирает пробелы по краям. Пустая строка допустима — проверяет вызывающий код.
     /// Если строка не помещается в буфер, сообщает об ошибке и спрашивает снова.
     /// Бросает MenuRequested или ExitRequested, если введена команда или ввод закрыт.
-    void readLine(const char* prompt, char* buffer, std::size_t capacity);
+    void readLine(const char* prompt, char* buffer, std::size_t capacity,
+                  ColorRole role = ColorRole::Other);
 
     /// Читает целое число от minValue до maxValue включительно.
     /// Переспрашивает, пока не введено корректное число.
@@ -50,6 +55,7 @@ public:
 };
 
 /// Разбор введённого текста. Вынесен отдельно, чтобы его можно было проверить тестами.
+/// Независимые функции разбора ввода.
 namespace InputParsing
 {
     /// Убирает пробелы и табуляции в начале и в конце строки (меняет саму строку).

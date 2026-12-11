@@ -1,5 +1,6 @@
 ﻿#pragma once
 
+/// 13 категорий в порядке постоянных номеров интерфейса.
 enum class Category {
     Ones,
     Twos,

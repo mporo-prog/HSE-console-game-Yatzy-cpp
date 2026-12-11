@@ -1,8 +1,8 @@
 // Console.cpp — единственное место в проекте, где есть код под конкретную ОС.
 #include "Console.h"
+#include "Text.h"
 
 #include <iostream>
-#include <string_view>
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -27,6 +27,7 @@ namespace
     bool g_colorSupported = false;
     /// Цвета сейчас включены.
     bool g_colorEnabled = false;
+    ConsoleColor g_baseColor = ConsoleColor::Default;
 #ifdef _WIN32
     /// Исходный буфер std::cin, запомненный при запуске программы.
     /// В консоли Windows читаем через ReadConsoleW, а не через std::cin.
@@ -52,6 +53,7 @@ namespace
             case ConsoleColor::Magenta: return "\x1b[35m";
             case ConsoleColor::Cyan:    return "\x1b[36m";
             case ConsoleColor::Gray:    return "\x1b[90m";
+            case ConsoleColor::White:   return "\x1b[97m";
             case ConsoleColor::Default: break;
         }
         return "\x1b[0m";
@@ -103,12 +105,14 @@ namespace
     /// Код символа Ctrl+Z: в консоли Windows он означает конец ввода.
     constexpr wchar_t CTRL_Z = 0x1A;
 
+    /// Проверяет наличие непустой переменной окружения Windows.
     bool hasEnvironmentVariable(const char* name)
     {
         // Возвращает 0, если переменной нет (getenv в MSVC даёт предупреждение)
         return GetEnvironmentVariableA(name, nullptr, 0) > 0;
     }
 
+    /// Проверяет возможность вывода ANSI-цветов.
     bool detectColorSupport()
     {
         if (hasEnvironmentVariable("NO_COLOR"))
@@ -130,6 +134,7 @@ namespace
         return SetConsoleMode(output, mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING) != 0;
     }
 
+    /// Устанавливает кодовую страницу UTF-8 для консоли Windows.
     void setupEncoding()
     {
         SetConsoleOutputCP(CP_UTF8);
@@ -206,6 +211,7 @@ namespace
         return ReadStatus::Ok;
     }
 #else
+    /// Проверяет возможность вывода ANSI-цветов.
     bool detectColorSupport()
     {
         if (std::getenv("NO_COLOR") != nullptr)
@@ -217,13 +223,15 @@ namespace
             return false;   // вывод в файл или в консоль IDE без эмуляции терминала
         }
         const char* term = std::getenv("TERM");
-        return term != nullptr && std::string_view(term) != "dumb";
+        return term != nullptr && !Text::equals(term, "dumb");
     }
 #endif
 }
 
 namespace Console
 {
+    /// Настраивает консоль: UTF-8 для вывода и ввода, проверяет, работают ли цвета.
+    /// Вызывается один раз в начале main, до любого вывода.
     void initialize()
     {
 #ifdef _WIN32
@@ -233,16 +241,22 @@ namespace Console
         g_colorEnabled = g_colorSupported;
     }
 
+    /// Возвращает true, если цвета включены.
+    /// Цвета выключаются сами, если консоль их не поддерживает, вывод
+    /// перенаправлен в файл или задана переменная окружения NO_COLOR.
     bool isColorEnabled()
     {
         return g_colorEnabled;
     }
 
+    /// Принудительно включает или выключает цвета (например, из настроек меню).
+    /// Включить цвета можно, только если консоль их поддерживает.
     void setColorEnabled(bool enabled)
     {
         g_colorEnabled = enabled && g_colorSupported;
     }
 
+    /// Переключает цвет следующего текста. Ничего не делает, если цвета выключены.
     void setColor(ConsoleColor color)
     {
         if (g_colorEnabled)
@@ -251,11 +265,20 @@ namespace Console
         }
     }
 
+    /// Возвращает обычный цвет текста.
     void resetColor()
     {
-        setColor(ConsoleColor::Default);
+        setColor(g_baseColor);
     }
 
+    /// Основной цвет текста, к которому возвращается resetColor.
+    void setBaseColor(ConsoleColor color)
+    {
+        g_baseColor = color;
+        resetColor();
+    }
+
+    /// Печатает текст указанным цветом и возвращает обычный цвет.
     void printColored(const char* utf8Text, ConsoleColor color)
     {
         setColor(color);
@@ -263,6 +286,7 @@ namespace Console
         resetColor();
     }
 
+    /// Очищает экран. Без поддержки цветов просто сдвигает старый текст вверх.
     void clearScreen()
     {
         if (g_colorEnabled)
@@ -277,6 +301,9 @@ namespace Console
         }
     }
 
+    /// Считает кодовые точки корректной строки UTF-8.
+    /// Для обычной кириллицы и латиницы соответствует ширине в консоли.
+    /// Не учитывает широкие и комбинируемые символы Unicode.
     std::size_t getDisplayWidth(const char* utf8Text)
     {
         std::size_t width = 0;
@@ -292,6 +319,8 @@ namespace Console
         return width;
     }
 
+    /// Печатает текст и дополняет его пробелами справа до ширины width
+    /// по getDisplayWidth. Если текст длиннее, печатает его целиком.
     void printPadded(const char* utf8Text, std::size_t width)
     {
         std::cout << utf8Text;
@@ -301,6 +330,10 @@ namespace Console
         }
     }
 
+    /// Читает одну строку с клавиатуры в кодировке UTF-8 (без '\n' и '\r').
+    /// buffer — массив на capacity байт, строка всегда завершается '\0'.
+    /// На Windows кириллица читается через UTF-16 и переводится в UTF-8,
+    /// потому что обычный std::cin в консоли Windows её портит.
     ReadStatus readLine(char* buffer, std::size_t capacity)
     {
         // Подсказка должна появиться на экране до того, как программа начнёт ждать ввод
