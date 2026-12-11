@@ -1,6 +1,8 @@
 #include "Player.h"
 #include "PlayerName.h"
 
+/// Общие требования к имени для Game и HighScores: от 1 до 63 байт,
+/// без переводов строк, пробелов и табуляций по краям и управляющих символов ASCII.
 bool isValidPlayerName(const char* name) {
     if (name == nullptr || name[0] == '\0' || name[0] == ' ' || name[0] == '\t') return false;
     for (std::size_t i = 0; i < Player::MAX_NAME_SIZE; ++i) {

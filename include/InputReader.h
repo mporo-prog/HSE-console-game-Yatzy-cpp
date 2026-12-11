@@ -12,8 +12,9 @@
 constexpr const char* MENU_COMMAND = "меню";
 /// Команда, которую можно ввести на любом шаге, чтобы выйти из игры.
 constexpr const char* EXIT_COMMAND = "выход";
-/// Те же команды латиницей — на случай, если включена английская раскладка.
+/// Команда возврата в меню при английской раскладке.
 constexpr const char* MENU_COMMAND_LATIN = "menu";
+/// Команда выхода при английской раскладке.
 constexpr const char* EXIT_COMMAND_LATIN = "exit";
 
 /// Размер буфера для одной строки ввода в байтах (вместе с '\0').
@@ -24,6 +25,7 @@ constexpr std::size_t INPUT_BUFFER_SIZE = 128;
 class MenuRequested : public std::exception
 {
 public:
+    /// Возвращает текстовое описание команды для обработки исключения.
     const char* what() const noexcept override;
 };
 
@@ -31,6 +33,7 @@ public:
 class ExitRequested : public std::exception
 {
 public:
+    /// Возвращает текстовое описание команды для обработки исключения.
     const char* what() const noexcept override;
 };
 

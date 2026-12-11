@@ -1,15 +1,17 @@
 ﻿
 #include "ScoreCalculator.h"
 
+/// Возвращает очки категории или 0 при недопустимой комбинации.
 int ScoreCalculator::calculate(
-    const std::array<int, 5>& dice,
+    const DiceSet::Values& dice,
     Category category
 ) {
     if (!isValidDice(dice)) {
         return 0;
     }
 
-    const Counts counts = countValues(dice);
+    Counts counts{};
+    countValues(dice, counts);
 
     switch (category) {
         case Category::Ones:
@@ -47,10 +49,11 @@ int ScoreCalculator::calculate(
     return 0;
 }
 
+/// Проверяет значения кубиков от 1 до 6.
 bool ScoreCalculator::isValidDice(
-    const std::array<int, 5>& dice
+    const DiceSet::Values& dice
 ) {
-    for (std::size_t i = 0; i < dice.size(); ++i) {
+    for (std::size_t i = 0; i < DiceSet::DICE_COUNT; ++i) {
         if (dice[i] < 1 || dice[i] > 6) {
             return false;
         }
@@ -59,35 +62,36 @@ bool ScoreCalculator::isValidDice(
     return true;
 }
 
-ScoreCalculator::Counts ScoreCalculator::countValues(
-    const std::array<int, 5>& dice
+/// Увеличивает частоты значений кубиков в предварительно обнулённом массиве counts.
+void ScoreCalculator::countValues(
+    const DiceSet::Values& dice, Counts& counts
 ) {
-    Counts counts{};
 
-    for (std::size_t i = 0; i < dice.size(); ++i) {
+    for (std::size_t i = 0; i < DiceSet::DICE_COUNT; ++i) {
         ++counts[static_cast<std::size_t>(dice[i])];
     }
 
-    return counts;
 }
 
+/// Возвращает сумму всех кубиков.
 int ScoreCalculator::sumAll(
-    const std::array<int, 5>& dice
+    const DiceSet::Values& dice
 ) {
     int sum = 0;
 
-    for (std::size_t i = 0; i < dice.size(); ++i) {
+    for (std::size_t i = 0; i < DiceSet::DICE_COUNT; ++i) {
         sum += dice[i];
     }
 
     return sum;
 }
 
+/// Проверяет наличие minCount одинаковых кубиков.
 bool ScoreCalculator::hasSameValues(
     const Counts& counts,
     int minCount
 ) {
-    for (std::size_t value = 1; value < counts.size(); ++value) {
+    for (std::size_t value = 1; value < FACE_COUNT; ++value) {
         if (counts[value] >= minCount) {
             return true;
         }
@@ -96,11 +100,12 @@ bool ScoreCalculator::hasSameValues(
     return false;
 }
 
+/// Проверяет комбинацию из трёх одинаковых и пары.
 bool ScoreCalculator::isFullHouse(const Counts& counts) {
     bool hasThree = false;
     bool hasTwo = false;
 
-    for (std::size_t value = 1; value < counts.size(); ++value) {
+    for (std::size_t value = 1; value < FACE_COUNT; ++value) {
         hasThree = hasThree || counts[value] == 3;
         hasTwo = hasTwo || counts[value] == 2;
     }
@@ -108,13 +113,14 @@ bool ScoreCalculator::isFullHouse(const Counts& counts) {
     return hasThree && hasTwo;
 }
 
+/// Проверяет последовательность заданной длины.
 bool ScoreCalculator::hasStraight(
     const Counts& counts,
     int length
 ) {
     int run = 0;
 
-    for (std::size_t value = 1; value < counts.size(); ++value) {
+    for (std::size_t value = 1; value < FACE_COUNT; ++value) {
         run = counts[value] > 0 ? run + 1 : 0;
 
         if (run >= length) {

@@ -1,6 +1,5 @@
 ﻿#pragma once
 
-#include <array>
 #include <cstddef>
 #include "Category.h"
 
@@ -19,7 +18,7 @@ public:
     /// Возвращает сумму первых шести категорий без бонуса.
     int getUpperSum() const;
 
-    /// Возвращает 35 при сумме верхней части от 63,
+    /// Возвращает 35 при сумме верхней части от 63, иначе 0.
     int getUpperBonus() const;
 
     /// Возвращает общую сумму очков с бонусом.
@@ -34,6 +33,6 @@ private:
     /// Преобразует категорию в индекс массива.
     static std::size_t toIndex(Category category);
 
-    std::array<int, CATEGORY_COUNT> m_scores{};
-    std::array<bool, CATEGORY_COUNT> m_filled{};
+    int m_scores[CATEGORY_COUNT]{};
+    bool m_filled[CATEGORY_COUNT]{};
 };

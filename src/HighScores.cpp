@@ -8,13 +8,15 @@
 #include <filesystem>
 #include <fstream>
 #include <system_error>
-#include <string>
 
 namespace {
 
+/// Имя файла таблицы рекордов.
 constexpr const char* FILE_NAME = "yatzy_highscores.txt";
+/// Сигнатура формата файла рекордов.
 constexpr const char* FILE_HEADER = "YATZY_HIGHSCORES";
 
+/// Разбирает целое число без лишних символов и переполнения.
 bool parseNumber(const char* text, int& number) {
     const char* end = text;
 
@@ -30,15 +32,17 @@ bool parseNumber(const char* text, int& number) {
 
 }
 
+/// Хранит лучший результат каждого точного имени; false при неверных данных
 bool HighScores::addScore(const char* name, int score) {
     if (!isValidPlayerName(name) || score < 0) {
         return false;
     }
 
     // Один рекорд на точное имя: худший или равный результат ничего не меняет.
-    const std::string playerName(name);
+    char playerName[sizeof(HighScoreEntry::name)]{};
+    Text::copy(playerName, sizeof playerName, name);
     for (std::size_t i = 0; i < m_count; ++i) {
-        if (playerName != m_scores[i].name) continue;
+        if (!Text::equals(playerName, m_scores[i].name)) continue;
         if (score <= m_scores[i].score) return true;
         // Удаляем старую запись перед повторной вставкой в порядке очков.
         for (std::size_t j = i + 1; j < m_count; ++j) {
@@ -70,7 +74,7 @@ bool HighScores::addScore(const char* name, int score) {
     Text::copy(
         m_scores[position].name,
         sizeof(m_scores[position].name),
-        playerName.c_str()
+        playerName
     );
 
     m_scores[position].score = score;
@@ -79,14 +83,17 @@ bool HighScores::addScore(const char* name, int score) {
     return true;
 }
 
-const std::array<HighScoreEntry, HighScores::MAX_SCORES>& HighScores::getTopScores() const {
+/// Возвращает сохраненные рекорды
+const HighScores::Entries& HighScores::getTopScores() const {
     return m_scores;
 }
 
+/// Возвращает количество рекордов
 std::size_t HighScores::getCount() const {
     return m_count;
 }
 
+/// Сохраняет рекорд в файл
 bool HighScores::save() const {
     return StorageFile::write(FILE_NAME, [this](std::ostream& file) {
         file << FILE_HEADER << '\n' << m_count << '\n';
@@ -96,6 +103,7 @@ bool HighScores::save() const {
     });
 }
 
+/// Загружает рекорд из файла
 bool HighScores::load() {
     std::error_code error;
     const bool exists = std::filesystem::exists(FILE_NAME, error);
@@ -105,7 +113,7 @@ bool HighScores::load() {
     }
 
     if (!exists) {
-        m_scores = {};
+        for (auto& entry : m_scores) entry = {};
         m_count = 0;
         return true;
     }
@@ -167,7 +175,7 @@ bool HighScores::load() {
         return false;
     }
 
-    m_scores = temporary.m_scores;
+    for (std::size_t i = 0; i < MAX_SCORES; ++i) m_scores[i] = temporary.m_scores[i];
     m_count = temporary.m_count;
 
     return true;

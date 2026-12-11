@@ -1,5 +1,6 @@
 ﻿#include "Category.h"
 
+/// Возвращает название категории для вывода на экран.
 const char* getCategoryName(Category category) {
     switch (category) {
         case Category::Ones:

@@ -12,11 +12,17 @@
 class Game {
 public:
     /// Размеры и лимиты партии. Открыты, чтобы интерфейс брал отсюда размеры буферов.
+    /// Количество кубиков в партии.
     static constexpr std::size_t DICE_COUNT = DiceSet::DICE_COUNT;
+    /// Минимальное число участников.
     static constexpr std::size_t MIN_PLAYERS = 2;
+    /// Максимальное число участников.
     static constexpr std::size_t MAX_PLAYERS = 6;
+    /// Ёмкость буфера имени игрока.
     static constexpr std::size_t NAME_BUFFER_SIZE = Player::MAX_NAME_SIZE;
+    /// Количество раундов партии.
     static constexpr int ROUND_COUNT = CATEGORY_COUNT;
+    /// Максимальное число бросков за ход.
     static constexpr int MAX_ROLLS = 3;
 
     /// Создаёт пустую партию: игроков нет, раунд 0, бросков 0.
@@ -132,7 +138,7 @@ private:
     void resetDiceForNewTurn();
 
     /// Записывает очки в таблицу текущего игрока.
-    /// Возвращает false, если запись не удалась (графa уже занята).
+    /// Возвращает false, если запись не удалась (графа уже занята).
     bool writeScore(Category category, int points);
 
     /// Проверяет, заполнены ли все графы у всех игроков.
@@ -144,7 +150,7 @@ private:
     /// Проверяет корректность индекса игрока.
     bool isValidPlayerIndex(std::size_t playerIndex) const;
 
-    /// Проверяет корректность индекса кубика. (Static по совету Clang-Tidy)
+    /// Проверяет корректность индекса кубика.
     static bool isValidDieIndex(std::size_t dieIndex);
 
     /// Проверяет, что категория находится в диапазоне Ones..Chance.

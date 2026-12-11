@@ -1,49 +1,61 @@
 #include "SaveManager.h"
 #include "Game.h"
 #include "StorageFile.h"
+#include "Text.h"
 
 #include <charconv>
 #include <fstream>
-#include <string_view>
 
 namespace {
+/// Подпись версии текстового формата сохранения.
 constexpr const char* VERSION = "Версия формата: 1";
+/// Подпись поля количества игроков.
 constexpr const char* PLAYER_COUNT = "Количество игроков: ";
+/// Подпись поля индекса текущего игрока.
 constexpr const char* CURRENT_PLAYER = "Индекс текущего игрока: ";
+/// Подпись поля раунда.
 constexpr const char* ROUND = "Раунд: ";
+/// Подпись поля номера броска.
 constexpr const char* ROLL = "Бросок: ";
+/// Подпись массива значений кубиков.
 constexpr const char* DICE = "Значения кубиков: ";
+/// Подпись массива флагов фиксации.
 constexpr const char* HELD = "Фиксация кубиков: ";
+/// Максимальная ёмкость строки файла вместе с нулевым байтом.
 constexpr std::size_t LINE_CAPACITY = 256;
 
 /// Разбирает целое число, отклоняя лишние символы и переполнение.
-bool parseInt(std::string_view text, int& number) {
-    if (text.empty()) return false;
-    const auto result = std::from_chars(text.data(), text.data() + text.size(), number);
-    return result.ec == std::errc{} && result.ptr == text.data() + text.size();
+bool parseInt(const char* begin, const char* end, int& number) {
+    if (begin == end) return false;
+    const auto result = std::from_chars(begin, end, number);
+    return result.ec == std::errc{} && result.ptr == end;
 }
 
 /// Разбирает ровно N чисел, разделённых одним пробелом.
 template<std::size_t N>
-bool parseValues(std::string_view text, int (&values)[N]) {
+bool parseValues(const char* text, int (&values)[N]) {
     for (std::size_t i = 0; i < N; ++i) {
-        const auto separator = text.find(' ');
-        if (!parseInt(text.substr(0, separator), values[i])) return false;
-        if (i + 1 == N) return separator == std::string_view::npos;
-        if (separator == std::string_view::npos) return false;
-        text.remove_prefix(separator + 1);
+        const char* end = text;
+        while (*end && *end != ' ') ++end;
+        if (!parseInt(text, end, values[i])) return false;
+        if (i + 1 == N) return *end == 0;
+        if (!*end) return false;
+        text = end + 1;
     }
     return false;
 }
 
-/// Читает обязательную строку, при новом формате проверяет её подпись.
+/// Читает обязательную строку и проверяет её подпись.
 bool readField(std::istream& file, char (&buffer)[LINE_CAPACITY],
-               bool labeled, std::string_view prefix, std::string_view& value) {
+               bool labeled, const char* prefix, const char*& value) {
     if (!StorageFile::readLine(file, buffer, sizeof buffer)) return false;
     value = buffer;
     if (!labeled) return true;
-    if (value.substr(0, prefix.size()) != prefix) return false;
-    value.remove_prefix(prefix.size());
+    while (*prefix) {
+        if (*value != *prefix) return false;
+        ++value;
+        ++prefix;
+    }
     return true;
 }
 
@@ -54,16 +66,18 @@ bool readSeparator(std::istream& file, bool labeled) {
     return StorageFile::readLine(file, line, sizeof line) && line[0] == '\0';
 }
 
-bool readIntField(std::istream& file, bool labeled, std::string_view prefix, int& value) {
+/// Читает поле и проверяет, что оно содержит одно целое число.
+bool readIntField(std::istream& file, bool labeled, const char* prefix, int& value) {
     char buffer[LINE_CAPACITY]{};
-    std::string_view text;
-    return readField(file, buffer, labeled, prefix, text) && parseInt(text, value);
+    const char* text = nullptr;
+    return readField(file, buffer, labeled, prefix, text) && parseInt(text, text + Text::length(text), value);
 }
 
+/// Читает поле и проверяет наличие ровно N целых чисел.
 template<std::size_t N>
-bool readValuesField(std::istream& file, bool labeled, std::string_view prefix, int (&values)[N]) {
+bool readValuesField(std::istream& file, bool labeled, const char* prefix, int (&values)[N]) {
     char buffer[LINE_CAPACITY]{};
-    std::string_view text;
+    const char* text = nullptr;
     return readField(file, buffer, labeled, prefix, text) && parseValues(text, values);
 }
 
@@ -136,6 +150,9 @@ bool readTurn(std::istream& file, bool labeled, GameState& state) {
 }
 }
 
+/// Сохраняет состояние партии в текстовый файл.
+/// filePath — путь к файлу в UTF-8.
+/// Возвращает SaveResult::Ok при успехе, иначе код ошибки.
 SaveResult SaveManager::save(const GameState& state, const char* filePath) {
     if (filePath == nullptr || filePath[0] == '\0') return SaveResult::WriteFailed;
     Game validated;
@@ -145,6 +162,11 @@ SaveResult SaveManager::save(const GameState& state, const char* filePath) {
         ? SaveResult::Ok : SaveResult::WriteFailed;
 }
 
+/// Загружает состояние партии из текстового файла.
+/// filePath — путь к файлу в UTF-8.
+/// outState — структура, куда будут записаны данные.
+/// При ошибке outState не меняется.
+/// Возвращает SaveResult::Ok при успехе, иначе код ошибки.
 SaveResult SaveManager::load(const char* filePath, GameState& outState) {
     if (filePath == nullptr || filePath[0] == '\0') return SaveResult::FileNotFound;
     const auto path = std::filesystem::u8path(filePath);
@@ -155,8 +177,8 @@ SaveResult SaveManager::load(const char* filePath, GameState& outState) {
     std::ifstream file(path, std::ios::binary);
     char version[LINE_CAPACITY]{};
     if (!StorageFile::readLine(file, version, sizeof version)) return SaveResult::CorruptedFile;
-    const bool labeled = std::string_view(version) == VERSION;
-    if (!labeled && std::string_view(version) != "1") return SaveResult::CorruptedFile;
+    const bool labeled = Text::equals(version, VERSION);
+    if (!labeled && !Text::equals(version, "1")) return SaveResult::CorruptedFile;
 
     GameState temporary{};
     if (!readPlayers(file, labeled, temporary) || !readTurn(file, labeled, temporary) ||
@@ -167,6 +189,8 @@ SaveResult SaveManager::load(const char* filePath, GameState& outState) {
     return SaveResult::Ok;
 }
 
+/// Возвращает понятный текст сообщения для пользователя по коду результата.
+/// Текст на русском, в UTF-8.
 const char* SaveManager::messageFor(SaveResult result) {
     switch (result) {
         case SaveResult::Ok: return "Операция выполнена успешно";

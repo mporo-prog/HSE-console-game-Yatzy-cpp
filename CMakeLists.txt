@@ -38,7 +38,6 @@ add_library(yatzy_core STATIC
         src/HighScores.cpp
         src/StorageFile.cpp
         src/PlayerName.cpp
-        # ... новые .cpp добавлять сюда
 )
 
 target_include_directories(yatzy_core PUBLIC include)

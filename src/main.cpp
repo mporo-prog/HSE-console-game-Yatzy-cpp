@@ -1,6 +1,7 @@
 #include "Console.h"
 #include "Menu.h"
 
+/// Настраивает консоль, запускает меню и обрабатывает штатный выход.
 int main() {
     Console::initialize();
     Game game;

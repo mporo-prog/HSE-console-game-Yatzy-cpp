@@ -1,29 +1,32 @@
 ﻿#pragma once
 
-#include <array>
 #include "Category.h"
+#include <cstddef>
+#include "DiceSet.h"
 
 /// Вычисляет очки по кубикам, не изменяя состояние партии.
 class ScoreCalculator {
 public:
     /// Возвращает очки категории или 0 при недопустимой комбинации.
     static int calculate(
-        const std::array<int, 5>& dice,
+        const DiceSet::Values& dice,
         Category category
     );
 
 private:
+    /// Размер массива частот: значения 1–6, индекс 0 не используется.
+    static constexpr int FACE_COUNT = 7;
     /// Количество выпадений каждого значения кубика.
-    using Counts = std::array<int, 7>;
+    using Counts = int[FACE_COUNT];
 
     /// Проверяет значения кубиков от 1 до 6.
-    static bool isValidDice(const std::array<int, 5>& dice);
+    static bool isValidDice(const DiceSet::Values& dice);
 
-    /// Считает количество выпадений каждого значения.
-    static Counts countValues(const std::array<int, 5>& dice);
+    /// Увеличивает частоты значений кубиков в предварительно обнулённом массиве counts.
+    static void countValues(const DiceSet::Values& dice, Counts& counts);
 
     /// Возвращает сумму всех кубиков.
-    static int sumAll(const std::array<int, 5>& dice);
+    static int sumAll(const DiceSet::Values& dice);
 
     /// Проверяет наличие minCount одинаковых кубиков.
     static bool hasSameValues(

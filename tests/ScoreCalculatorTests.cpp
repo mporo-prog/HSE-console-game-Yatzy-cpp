@@ -1,6 +1,6 @@
 // Тесты подсчёта очков (ScoreCalculator).
 // Обычная программа без assert: возвращает 0, если все проверки прошли, и 1, если нет.
-// Без std::vector и std::string (решение команды): тесты хранятся в обычных массивах.
+// Тесты используют фиксированные наборы кубиков.
 
 #include <algorithm>
 #include <array>
@@ -10,9 +10,9 @@
 
 namespace {
 
-using Dice = std::array<int, 5>;
+struct Dice { int values[5]; };
 
-/// Количество граф (Ones … Chance). Когда в Category.h появится CATEGORY_COUNT, заменить на него.
+/// Количество граф (Ones … Chance).
 constexpr std::size_t CATEGORY_COUNT_FOR_TESTS = 13;
 
 /// Один тестовый случай: кубики, графа и ожидаемые очки.
@@ -29,18 +29,18 @@ int g_passed = 0;
 /// Печатает кубики в виде "[1 2 3 4 5]".
 void printDice(const Dice& dice) {
     std::cout << '[';
-    for (std::size_t i = 0; i < dice.size(); ++i) {
+    for (std::size_t i = 0; i < 5; ++i) {
         if (i > 0) {
             std::cout << ' ';
         }
-        std::cout << dice[i];
+        std::cout << dice.values[i];
     }
     std::cout << ']';
 }
 
 /// Считает очки и сравнивает с ожидаемыми; при ошибке печатает подробности.
 void check(const TestCase& test) {
-    const int actual = ScoreCalculator::calculate(test.dice, test.category);
+    const int actual = ScoreCalculator::calculate(test.dice.values, test.category);
     if (actual == test.expected) {
         ++g_passed;
         return;
@@ -61,10 +61,10 @@ void checkAll(const TestCase (&tests)[N]) {
 
 /// Проверяет графу на всех перестановках кубиков: порядок не должен влиять на очки.
 void checkAllOrders(const char* name, Dice dice, Category category, int expected) {
-    std::sort(dice.begin(), dice.end());
+    std::sort(dice.values, dice.values + 5);
     do {
         check({name, dice, category, expected});
-    } while (std::next_permutation(dice.begin(), dice.end()));
+    } while (std::next_permutation(dice.values, dice.values + 5));
 }
 
 /// Верхняя часть: Единицы … Шестёрки.

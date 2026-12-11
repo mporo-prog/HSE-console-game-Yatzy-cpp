@@ -1,20 +1,26 @@
 #include "StorageFile.h"
 #include <fstream>
-#include <chrono>
-#include <string>
+#include "Text.h"
 
 namespace StorageFile {
+/// Записывает данные во временную соседнюю директорию, затем атомарно заменяет файл.
+/// При ошибке открытия, записи или переименования прежний файл не меняется.
 bool write(const std::filesystem::path& target, const std::function<void(std::ostream&)>& writer) {
     namespace fs = std::filesystem;
     std::error_code error;
     if (target.empty() || target.filename().empty()) return false;
     auto parent = target.parent_path();
     if (parent.empty()) parent = ".";
-    const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
     fs::path directory;
     bool created = false;
-    for (int attempt = 0; attempt < 100; ++attempt) {
-        directory = parent / (".yatzy-tmp-" + std::to_string(stamp) + "-" + std::to_string(attempt));
+    // Создаём отдельную директорию только если её ещё нет.
+    // При параллельной записи выбираем следующий свободный номер.
+    /// Максимальное число попыток выбрать свободное имя временной директории.
+    constexpr int MAX_ATTEMPTS = 100;
+    for (int attempt = 0; attempt < MAX_ATTEMPTS; ++attempt) {
+        char name[32] = ".yatzy-tmp-";
+        Text::formatInt(attempt, name + Text::length(name), sizeof name - Text::length(name));
+        directory = parent / name;
         if (fs::create_directory(directory, error)) {
             created = true;
             break;
@@ -42,6 +48,7 @@ bool write(const std::filesystem::path& target, const std::function<void(std::os
     return ok;
 }
 
+/// Читает строку ограниченной длины, поддерживает LF и CRLF, отклоняет нулевые байты.
 bool readLine(std::istream& file, char* buffer, std::size_t capacity) {
     if (capacity == 0) return false;
     std::size_t length = 0;

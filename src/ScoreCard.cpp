@@ -2,20 +2,24 @@
 
 namespace {
 
+    /// Минимальная сумма верхней части для начисления бонуса.
     constexpr int UPPER_BONUS_THRESHOLD = 63;
+    /// Количество бонусных очков.
     constexpr int UPPER_BONUS = 35;
 
 }
 
+/// Возвращает true, если категория уже заполнена.
 bool ScoreCard::isFilled(Category category) const {
     const auto index = toIndex(category);
-    return index < m_scores.size() && m_filled[index];
+    return index < static_cast<std::size_t>(CATEGORY_COUNT) && m_filled[index];
 }
 
+/// Записывает допустимые очки в свободную категорию.
 bool ScoreCard::setScore(Category category, int score) {
     const std::size_t index = toIndex(category);
 
-    if (index >= m_scores.size() || m_filled[index] || !isValidScore(category, score)) {
+    if (index >= static_cast<std::size_t>(CATEGORY_COUNT) || m_filled[index] || !isValidScore(category, score)) {
         return false;
     }
 
@@ -25,16 +29,18 @@ bool ScoreCard::setScore(Category category, int score) {
     return true;
 }
 
+/// Возвращает очки категории или -1, если она пустая.
 int ScoreCard::getScore(Category category) const {
     const auto index = toIndex(category);
 
-    if (index >= m_scores.size()) {
+    if (index >= static_cast<std::size_t>(CATEGORY_COUNT)) {
         return -1;
     }
 
     return m_filled[index] ? m_scores[index] : -1;
 }
 
+/// Возвращает сумму первых шести категорий без бонуса.
 int ScoreCard::getUpperSum() const {
     int sum = 0;
 
@@ -45,23 +51,26 @@ int ScoreCard::getUpperSum() const {
     return sum;
 }
 
+/// Возвращает 35 при сумме верхней части от 63, иначе 0.
 int ScoreCard::getUpperBonus() const {
     return getUpperSum() >= UPPER_BONUS_THRESHOLD
         ? UPPER_BONUS : 0;
 }
 
+/// Возвращает общую сумму очков с бонусом.
 int ScoreCard::getTotalScore() const {
     int sum = 0;
 
-    for (std::size_t i = 0; i < m_scores.size(); ++i) {
+    for (std::size_t i = 0; i < static_cast<std::size_t>(CATEGORY_COUNT); ++i) {
         sum += m_scores[i];
     }
 
     return sum + getUpperBonus();
 }
 
+/// Возвращает true, если все 13 категорий заполнены.
 bool ScoreCard::isComplete() const {
-    for (std::size_t i = 0; i < m_filled.size(); ++i) {
+    for (std::size_t i = 0; i < static_cast<std::size_t>(CATEGORY_COUNT); ++i) {
         if (!m_filled[i]) {
             return false;
         }
@@ -70,6 +79,7 @@ bool ScoreCard::isComplete() const {
     return true;
 }
 
+/// Преобразует категорию в индекс массива.
 std::size_t ScoreCard::toIndex(Category category) {
     return static_cast<std::size_t>(category);
 }
