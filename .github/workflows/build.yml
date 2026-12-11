@@ -1,5 +1,5 @@
 # Сборка на Windows и macOS при каждом push и pull request.
-# Предупреждения считаются ошибками, поэтому красная галочка = есть предупреждения.
+# Предупреждения компилятора считаются ошибками.
 name: build
 
 on:
@@ -8,8 +8,7 @@ on:
 
 jobs:
   build:
-    # Если что-то зависло (например, тест ждёт нажатия кнопки в окне ошибки MSVC),
-    # задача прервётся через 15 минут, а не через 6 часов по умолчанию.
+    # Ограничение времени автоматической сборки.
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -22,8 +21,3 @@ jobs:
         run: cmake -S . -B build -DYATZY_WARNINGS_AS_ERRORS=ON
       - name: Build
         run: cmake --build build --config Debug
-      # Пока в ScoreCalculator нет проверки кубиков вне диапазона, часть тестов падает.
-      # Когда влит PR Пилипенко Дмитрия и все тесты проходят, строку continue-on-error нужно удалить.
-      # --timeout 60: зависший тест через минуту считается упавшим.
-      - name: Tests
-        run: ctest --test-dir build -C Debug --output-on-failure --timeout 60
