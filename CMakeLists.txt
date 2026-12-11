@@ -36,6 +36,8 @@ add_library(yatzy_core STATIC
         src/Game.cpp
         src/SaveManager.cpp
         src/HighScores.cpp
+        src/StorageFile.cpp
+        src/PlayerName.cpp
         # ... новые .cpp добавлять сюда
 )
 

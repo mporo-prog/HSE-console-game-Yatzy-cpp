@@ -146,11 +146,11 @@ namespace InputParsing
     }
 }
 
-void InputReader::readLine(const char* prompt, char* buffer, std::size_t capacity)
+void InputReader::readLine(const char* prompt, char* buffer, std::size_t capacity, ColorRole role)
 {
     while (true)
     {
-        std::cout << prompt;
+        { Theme::Scope color(role); std::cout << prompt; }
         const ReadStatus status = Console::readLine(buffer, capacity);
 
         if (status == ReadStatus::EndOfInput)
@@ -200,3 +200,6 @@ int InputReader::readInt(const char* prompt, int minValue, int maxValue)
         return value;
     }
 }
+
+const char* MenuRequested::what() const noexcept { return "menu requested"; }
+const char* ExitRequested::what() const noexcept { return "exit requested"; }

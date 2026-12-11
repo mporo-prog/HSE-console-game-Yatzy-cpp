@@ -38,14 +38,14 @@ void Menu::run() {
     while (true) {
         try {
             std::cout << "\n============== ЯЦЗЫ ==============\n";
-            option(1, "Новая игра", ColorRole::NewGame);
-            option(2, "Загрузить игру", ColorRole::LoadGame);
-            option(3, "Таблица рекордов", ColorRole::Records);
-            option(4, "Правила игры", ColorRole::Rules);
-            option(5, "Правила сохранения", ColorRole::SaveRules);
-            option(6, "Настройка цветов", ColorRole::Settings);
-            option(7, "Удалить сохранение", ColorRole::DeleteSave);
-            option(8, "Выход", ColorRole::Exit);
+            option(1, "Новая игра", ColorRole::MainMenu);
+            option(2, "Загрузить игру", ColorRole::MainMenu);
+            option(3, "Таблица рекордов", ColorRole::MainMenu);
+            option(4, "Правила игры", ColorRole::MainMenu);
+            option(5, "Правила сохранения", ColorRole::MainMenu);
+            option(6, "Настройка цветов", ColorRole::MainMenu);
+            option(7, "Удалить сохранение", ColorRole::MainMenu);
+            option(8, "Выход", ColorRole::MainMenu);
             commands();
             const int action = m_reader.readInt("Действие: ", 1, 8);
             if (action == 8) throw ExitRequested{};
@@ -93,7 +93,7 @@ bool Menu::showRules(bool beforeGame) {
         "Побеждает игрок, набравший наибольшее количество\n"
         "очков по итогам 13 раундов. При равенстве\n"
         "максимального количества очков объявляется ничья.\n\n";
-    if (beforeGame) option(1, "Продолжить", ColorRole::NewGame);
+    if (beforeGame) option(1, "Продолжить", ColorRole::MainMenu);
     option(0, "Вернуться в меню", ColorRole::Commands);
     return m_reader.readInt("Действие: ", 0, beforeGame ? 1 : 0) == 1;
 }
@@ -129,7 +129,7 @@ void Menu::deleteSave() {
         return;
     }
     std::cout << "Удалить сохранённую партию?\nВосстановить её будет невозможно.\n";
-    option(1, "Удалить", ColorRole::DeleteSave);
+    option(1, "Удалить", ColorRole::MainMenu);
     option(0, "Отмена", ColorRole::Commands);
     if (m_reader.readInt("Действие: ", 0, 1) == 0) {
         std::cout << "Удаление отменено.\n";
@@ -153,9 +153,9 @@ void Menu::configureColors() {
                       << Theme::colorLabel(static_cast<int>(Theme::get(role))) << ")\n";
         }
         const int resetNumber = static_cast<int>(Theme::ROLE_COUNT) + 1;
-        option(resetNumber, "Сбросить цвета", ColorRole::Settings);
+        option(resetNumber, "Сбросить цвета", ColorRole::MainMenu);
         option(0, "Вернуться в меню", ColorRole::Commands);
-        const int choice = m_reader.readInt("Элемент: ", 0, resetNumber);
+        const int choice = m_reader.readInt("Группа: ", 0, resetNumber);
         if (choice == 0) return;
         if (choice == resetNumber) Theme::reset();
         else {
@@ -227,26 +227,15 @@ void Menu::playGame() {
     }
     m_renderer.showResults(m_game);
     recordResults();
-    option(1, "Новая игра", ColorRole::NewGame);
+    option(1, "Новая игра", ColorRole::MainMenu);
     option(2, "Главное меню", ColorRole::Commands);
-    option(3, "Выход", ColorRole::Exit);
+    option(3, "Выход", ColorRole::MainMenu);
     const int action = m_reader.readInt("Действие: ", 1, 3);
     if (action == 3) throw ExitRequested{};
     m_newRequested = action == 1;
 }
 
 void Menu::recordResults() {
-    // Погашаем сохранение этой партии до записи рекордов, чтобы её
-    // нельзя было завершить повторно из того же файла.
-    if (m_hasCheckpoint) {
-        std::error_code error;
-        std::filesystem::remove(SAVE_PATH, error);
-        if (error) {
-            showError("Не удалось удалить завершённое сохранение; рекорды не записаны.");
-            return;
-        }
-        m_hasCheckpoint = false;
-    }
     HighScores scores;
     if (!scores.load()) {
         showError("Не удалось прочитать таблицу рекордов; прежний файл не изменён.");
@@ -258,8 +247,19 @@ void Menu::recordResults() {
             return;
         }
     }
-    if (!scores.save()) showError("Не удалось записать таблицу рекордов.");
-    else std::cout << "Результаты сохранены в таблице рекордов.\n";
+    if (!scores.save()) {
+        showError("Не удалось записать таблицу рекордов. Сохранение партии оставлено.");
+        return;
+    }
+    std::cout << "Результаты сохранены в таблице рекордов.\n";
+    // Только после успешной записи результатов можно удалить сохранение.
+    // Повторная запись максимума по имени безопасна даже при сбое удаления.
+    if (m_hasCheckpoint) {
+        std::error_code error;
+        std::filesystem::remove(SAVE_PATH, error);
+        if (error) showError("Не удалось удалить завершённое сохранение.");
+        else m_hasCheckpoint = false;
+    }
 }
 
 void Menu::showHighScores() {
@@ -286,8 +286,7 @@ void Menu::readPlayers() {
     for (int i = 0; i < count;) {
         char name[Game::NAME_BUFFER_SIZE]{};
         const auto prompt = std::string("Имя игрока ") + std::to_string(i + 1) + ": ";
-        { Theme::Scope color(ColorRole::Name); std::cout << prompt; }
-        m_reader.readLine("", name, sizeof name);
+        m_reader.readLine(prompt.c_str(), name, sizeof name, ColorRole::Name);
         if (m_game.addPlayer(name)) {
             ++i;
         } else {
@@ -308,17 +307,17 @@ bool Menu::playTurn() {
         std::cout << "---------------------------------------------------------\n";
         if (!m_game.canRollAgain()) {
             std::cout << "Лимит бросков исчерпан. Выберите категорию.\n";
-            option(3, "Записать очки", ColorRole::Commit);
-            option(4, "Сохранить игру", ColorRole::Save);
+            option(3, "Записать очки", ColorRole::GameActions);
+            option(4, "Сохранить игру", ColorRole::GameActions);
             commands();
             if (m_reader.readInt("Действие: ", 3, 4) == 4) saveGame();
             else if (chooseCategory()) return true;
             continue;
         }
-        option(1, "Фиксация кубиков", ColorRole::Hold);
-        option(2, "Переброс", ColorRole::Reroll);
-        option(3, "Записать очки", ColorRole::Commit);
-        option(4, "Сохранить игру", ColorRole::Save);
+        option(1, "Фиксация кубиков", ColorRole::GameActions);
+        option(2, "Переброс", ColorRole::GameActions);
+        option(3, "Записать очки", ColorRole::GameActions);
+        option(4, "Сохранить игру", ColorRole::GameActions);
         commands();
         const int action = m_reader.readInt("Действие: ", 1, 4);
         if (action == 1) toggleDice();

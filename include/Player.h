@@ -4,6 +4,7 @@
 #include <cstddef>
 #include "ScoreCard.h"
 
+/// Имя и индивидуальная таблица результатов игрока.
 class Player {
 public:
     static constexpr std::size_t MAX_NAME_SIZE = 64;

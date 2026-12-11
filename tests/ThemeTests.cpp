@@ -24,6 +24,19 @@ int main() {
     if (Theme::load() || Theme::get(ColorRole::First) != before) return 1;
     Theme::reset();
     if (!Theme::save() || !Theme::load() || Theme::get(ColorRole::HeldDice) != ConsoleColor::Green) return 1;
+    if (Theme::ROLE_COUNT != 15 || Theme::get(ColorRole::First) != ConsoleColor::Green ||
+        Theme::get(ColorRole::Second) != ConsoleColor::Yellow ||
+        Theme::get(ColorRole::Error) != ConsoleColor::Red ||
+        Theme::set(ColorRole::Error, ConsoleColor::Blue)) return 1;
+    {
+        std::ofstream file("yatzy_colors.txt");
+        file << "YATZY_COLORS 1\n";
+        for (int i = 0; i < 27; ++i) file << i % Theme::COLOR_COUNT << '\n';
+    }
+    if (!Theme::load() || Theme::get(ColorRole::MainMenu) != ConsoleColor::Default ||
+        Theme::get(ColorRole::GameActions) != ConsoleColor::Default ||
+        Theme::get(ColorRole::Turn) != static_cast<ConsoleColor>(15 % Theme::COLOR_COUNT) ||
+        Theme::get(ColorRole::Other) != static_cast<ConsoleColor>(25 % Theme::COLOR_COUNT)) return 1;
     std::cout << "ThemeTests: OK\n";
     return 0;
 }

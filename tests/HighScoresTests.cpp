@@ -69,6 +69,10 @@ int main() {
           restarted.getTopScores()[0].score == 300, "higher replaces and reorders");
     check(restarted.addScore("Полина", 300) && restarted.getCount() == 2 &&
           restarted.save() && restarted.load() && restarted.getCount() == 2, "equal and restart");
+    check(restarted.addScore(restarted.getTopScores()[1].name, 310) &&
+          restarted.getCount() == 2 &&
+          std::string(restarted.getTopScores()[0].name) == "Валера" &&
+          restarted.getTopScores()[0].score == 310, "aliased name survives reordering");
     put(valid);
     check(!StorageFile::write(PATH, [](std::ostream& out) {
         out << "partial";

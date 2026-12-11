@@ -3,11 +3,13 @@
 #include <array>
 #include <cstddef>
 
+/// Одна запись рекорда: имя и лучший результат.
 struct HighScoreEntry {
     char name[64]{};
     int score = 0;
 };
 
+/// Хранит до десяти лучших результатов уникальных имён.
 class HighScores {
     public:
         static constexpr std::size_t MAX_SCORES = 10;

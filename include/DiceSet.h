@@ -3,6 +3,7 @@
 #include <array>
 #include <random>
 
+/// Пять кубиков, их фиксация и генератор случайных чисел.
 class DiceSet {
 public:
     /// Количество кубиков.

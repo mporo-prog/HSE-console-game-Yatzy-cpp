@@ -1,4 +1,4 @@
-﻿#include "../include/ScoreCard.h"
+﻿#include "ScoreCard.h"
 
 namespace {
 
@@ -15,7 +15,7 @@ bool ScoreCard::isFilled(Category category) const {
 bool ScoreCard::setScore(Category category, int score) {
     const std::size_t index = toIndex(category);
 
-    if (index >= m_scores.size() || m_filled[index] || score < 0) {
+    if (index >= m_scores.size() || m_filled[index] || !isValidScore(category, score)) {
         return false;
     }
 
@@ -72,4 +72,24 @@ bool ScoreCard::isComplete() const {
 
 std::size_t ScoreCard::toIndex(Category category) {
     return static_cast<std::size_t>(category);
+}
+
+/// Проверяет достижимость очков в отдельной категории.
+bool ScoreCard::isValidScore(Category category, int score) {
+    if (score < 0) return false;
+    const int index = static_cast<int>(category);
+    if (index >= 0 && index < UPPER_CATEGORY_COUNT) {
+        const int face = index + 1;
+        return score <= 5 * face && score % face == 0;
+    }
+    switch (category) {
+        case Category::ThreeOfAKind:
+        case Category::FourOfAKind: return score == 0 || (score >= 5 && score <= 30);
+        case Category::Chance: return score >= 5 && score <= 30;
+        case Category::FullHouse: return score == 0 || score == 25;
+        case Category::SmallStraight: return score == 0 || score == 30;
+        case Category::LargeStraight: return score == 0 || score == 40;
+        case Category::Yatzy: return score == 0 || score == 50;
+        default: return false;
+    }
 }

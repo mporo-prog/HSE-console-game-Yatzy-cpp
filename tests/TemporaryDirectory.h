@@ -4,7 +4,7 @@
 #include <stdexcept>
 #include <string>
 
-/// Each storage test operates in its own temporary directory.
+/// Каждый тест хранения данных работает в отдельной временной директории.
 class TemporaryDirectory {
 public:
     TemporaryDirectory() : m_original(std::filesystem::current_path()) {

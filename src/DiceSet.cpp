@@ -1,4 +1,4 @@
-﻿#include "../include/DiceSet.h"
+﻿#include "DiceSet.h"
 
 #include <chrono>
 

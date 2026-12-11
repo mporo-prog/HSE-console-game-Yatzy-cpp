@@ -1,6 +1,6 @@
 ﻿
-#include "../include/Player.h"
-#include "../include/Text.h"
+#include "Player.h"
+#include "Text.h"
 
 Player::Player() = default;
 

@@ -2,339 +2,177 @@
 #include "Game.h"
 #include "StorageFile.h"
 
+#include <charconv>
 #include <fstream>
 #include <string_view>
-#include <algorithm>
 
-// ============================================================================
-// Вспомогательные функции для парсинга
-// ============================================================================
+namespace {
+constexpr const char* VERSION = "Версия формата: 1";
+constexpr const char* PLAYER_COUNT = "Количество игроков: ";
+constexpr const char* CURRENT_PLAYER = "Индекс текущего игрока: ";
+constexpr const char* ROUND = "Раунд: ";
+constexpr const char* ROLL = "Бросок: ";
+constexpr const char* DICE = "Значения кубиков: ";
+constexpr const char* HELD = "Фиксация кубиков: ";
+constexpr std::size_t LINE_CAPACITY = 256;
 
-/// Парсит целое число из строки. Возвращает false при ошибке.
-static bool parseInt(const char* str, int& outValue) {
-    if (str == nullptr || str[0] == '\0') {
-        return false;
-    }
-
-    bool negative = false;
-    std::size_t i = 0;
-    if (str[0] == '-') {
-        negative = true;
-        i = 1;
-    }
-    if (str[i] == '\0') {
-        return false;
-    }
-
-    int value = 0;
-    for (; str[i] != '\0'; ++i) {
-        if (str[i] < '0' || str[i] > '9') {
-            return false;
-        }
-
-        const int digit = str[i] - '0';
-        if (negative) {
-            if (value < -214748364 ||
-                (value == -214748364 && digit > 8)) {
-                return false;
-            }
-            value = value * 10 - digit;
-        } else {
-            if (value > 214748364 ||
-                (value == 214748364 && digit > 7)) {
-                return false;
-            }
-            value = value * 10 + digit;
-        }
-    }
-
-    outValue = value;
-    return true;
+/// Разбирает целое число, отклоняя лишние символы и переполнение.
+bool parseInt(std::string_view text, int& number) {
+    if (text.empty()) return false;
+    const auto result = std::from_chars(text.data(), text.data() + text.size(), number);
+    return result.ec == std::errc{} && result.ptr == text.data() + text.size();
 }
 
-/// Парсит строку с точным числом целых значений, разделённых пробелами.
-static bool parseValues(char* line, int* values, std::size_t count) {
-    if (line == nullptr || values == nullptr || count == 0) {
-        return false;
+/// Разбирает ровно N чисел, разделённых одним пробелом.
+template<std::size_t N>
+bool parseValues(std::string_view text, int (&values)[N]) {
+    for (std::size_t i = 0; i < N; ++i) {
+        const auto separator = text.find(' ');
+        if (!parseInt(text.substr(0, separator), values[i])) return false;
+        if (i + 1 == N) return separator == std::string_view::npos;
+        if (separator == std::string_view::npos) return false;
+        text.remove_prefix(separator + 1);
     }
-
-    char* token = line;
-    for (std::size_t i = 0; i < count; ++i) {
-        char* space = token;
-        while (*space != ' ' && *space != '\0') {
-            ++space;
-        }
-
-        const char saved = *space;
-        *space = '\0';
-        const bool parsed = parseInt(token, values[i]);
-        *space = saved;
-        if (!parsed) {
-            return false;
-        }
-
-        if (i + 1 == count) {
-            return saved == '\0';
-        }
-        if (saved != ' ') {
-            return false;
-        }
-        token = space + 1;
-    }
-
     return false;
 }
 
-/// Читает строку с ожидаемой подписью; старый формат не содержит подписей.
-static bool readField(std::istream& file, char* buffer, std::size_t capacity,
-                      bool labeled, std::string_view prefix) {
-    if (!StorageFile::readLine(file, buffer, capacity)) return false;
+/// Читает обязательную строку, при новом формате проверяет её подпись.
+bool readField(std::istream& file, char (&buffer)[LINE_CAPACITY],
+               bool labeled, std::string_view prefix, std::string_view& value) {
+    if (!StorageFile::readLine(file, buffer, sizeof buffer)) return false;
+    value = buffer;
     if (!labeled) return true;
-    const std::string_view line(buffer);
-    if (line.substr(0, prefix.size()) != prefix) return false;
-    const auto value = line.substr(prefix.size());
-    std::copy(value.begin(), value.end(), buffer);
-    buffer[value.size()] = '\0';
+    if (value.substr(0, prefix.size()) != prefix) return false;
+    value.remove_prefix(prefix.size());
     return true;
 }
-static bool readSeparator(std::istream& file, bool labeled) {
+
+/// В старом формате разделительных пустых строк нет.
+bool readSeparator(std::istream& file, bool labeled) {
     if (!labeled) return true;
     char line[2]{};
     return StorageFile::readLine(file, line, sizeof line) && line[0] == '\0';
 }
 
-// ============================================================================
-// Реализация SaveManager
-// ============================================================================
+bool readIntField(std::istream& file, bool labeled, std::string_view prefix, int& value) {
+    char buffer[LINE_CAPACITY]{};
+    std::string_view text;
+    return readField(file, buffer, labeled, prefix, text) && parseInt(text, value);
+}
+
+template<std::size_t N>
+bool readValuesField(std::istream& file, bool labeled, std::string_view prefix, int (&values)[N]) {
+    char buffer[LINE_CAPACITY]{};
+    std::string_view text;
+    return readField(file, buffer, labeled, prefix, text) && parseValues(text, values);
+}
+
+/// Записывает фиксированный массив чисел в одну строку.
+template<class T, std::size_t N>
+void writeValues(std::ostream& file, const T (&values)[N]) {
+    for (std::size_t i = 0; i < N; ++i) {
+        if (i != 0) file << ' ';
+        file << values[i];
+    }
+    file << '\n';
+}
+
+/// Записывает имена и таблицы очков в установленном порядке.
+void writePlayers(std::ostream& file, const GameState& state) {
+    for (std::size_t i = 0; i < state.playerCount; ++i)
+        file << state.playerNames[i] << '\n';
+    file << '\n';
+    for (std::size_t i = 0; i < state.playerCount; ++i)
+        writeValues(file, state.playerScores[i]);
+}
+
+/// Формат с русскими подписями; версия без подписей также поддерживается при чтении.
+void writeState(std::ostream& file, const GameState& state) {
+    file << VERSION << '\n' << PLAYER_COUNT << state.playerCount << "\n\n";
+    writePlayers(file, state);
+    file << '\n' << CURRENT_PLAYER << state.currentPlayerIndex << '\n'
+         << ROUND << state.roundNumber << '\n' << ROLL << state.rollNumber << '\n'
+         << DICE;
+    writeValues(file, state.diceValues);
+    file << HELD;
+    writeValues(file, state.heldFlags);
+}
+
+/// Читает количество игроков, имена и таблицы во временное состояние.
+bool readPlayers(std::istream& file, bool labeled, GameState& state) {
+    int count = 0;
+    if (!readIntField(file, labeled, PLAYER_COUNT, count) ||
+        count < static_cast<int>(Game::MIN_PLAYERS) || count > static_cast<int>(Game::MAX_PLAYERS))
+        return false;
+    state.playerCount = static_cast<std::size_t>(count);
+    if (!readSeparator(file, labeled)) return false;
+    for (std::size_t i = 0; i < state.playerCount; ++i) {
+        if (!StorageFile::readLine(file, state.playerNames[i], sizeof state.playerNames[i])) return false;
+    }
+    if (!readSeparator(file, labeled)) return false;
+    for (std::size_t i = 0; i < state.playerCount; ++i) {
+        if (!readValuesField(file, false, "", state.playerScores[i])) return false;
+        for (int c = 0; c < CATEGORY_COUNT; ++c)
+            state.categoryFilled[i][c] = state.playerScores[i][c] != GameState::EMPTY_SCORE;
+    }
+    return readSeparator(file, labeled);
+}
+
+/// Читает положение хода и флаги; полную смысловую проверку выполняет Game.
+bool readTurn(std::istream& file, bool labeled, GameState& state) {
+    int player = 0;
+    if (!readIntField(file, labeled, CURRENT_PLAYER, player) || player < 0 ||
+        !readIntField(file, labeled, ROUND, state.roundNumber) ||
+        !readIntField(file, labeled, ROLL, state.rollNumber) ||
+        !readValuesField(file, labeled, DICE, state.diceValues)) return false;
+    state.currentPlayerIndex = static_cast<std::size_t>(player);
+    int flags[GameState::DICE_COUNT]{};
+    if (!readValuesField(file, labeled, HELD, flags)) return false;
+    for (std::size_t i = 0; i < GameState::DICE_COUNT; ++i) {
+        if (flags[i] != 0 && flags[i] != 1) return false;
+        state.heldFlags[i] = flags[i] == 1;
+    }
+    return true;
+}
+}
 
 SaveResult SaveManager::save(const GameState& state, const char* filePath) {
-    if (filePath == nullptr || filePath[0] == '\0') {
-        return SaveResult::WriteFailed;
-    }
-
+    if (filePath == nullptr || filePath[0] == '\0') return SaveResult::WriteFailed;
     Game validated;
     if (!validated.restoreState(state)) return SaveResult::CorruptedFile;
-    const bool saved = StorageFile::write(std::filesystem::u8path(filePath),
-        [&state](std::ostream& file) {
-    // Версия формата
-    file << "Версия формата: 1\n";
-
-    // Число игроков
-    file << "Количество игроков: " << state.playerCount << "\n\n";
-
-    // Имена игроков
-    for (std::size_t p = 0; p < state.playerCount; ++p) {
-        file << state.playerNames[p] << "\n";
-    }
-
-    file << '\n';
-    // Таблицы очков: 13 граф для каждого игрока
-    for (std::size_t p = 0; p < state.playerCount; ++p) {
-        for (int c = 0; c < CATEGORY_COUNT; ++c) {
-            file << state.playerScores[p][c];
-            if (c < CATEGORY_COUNT - 1) {
-                file << " ";
-            }
-        }
-        file << "\n";
-    }
-
-    // Текущий игрок, раунд, номер броска
-    file << "\nИндекс текущего игрока: " << state.currentPlayerIndex << "\n";
-    file << "Раунд: " << state.roundNumber << "\n";
-    file << "Бросок: " << state.rollNumber << "\n";
-
-    // Значения кубиков
-    file << "Значения кубиков: ";
-    for (std::size_t d = 0; d < GameState::DICE_COUNT; ++d) {
-        file << state.diceValues[d];
-        if (d < GameState::DICE_COUNT - 1) {
-            file << " ";
-        }
-    }
-    file << "\n";
-
-    // Флаги фиксации
-    file << "Фиксация кубиков: ";
-    for (std::size_t d = 0; d < GameState::DICE_COUNT; ++d) {
-        file << (state.heldFlags[d] ? "1" : "0");
-        if (d < GameState::DICE_COUNT - 1) {
-            file << " ";
-        }
-    }
-    file << "\n";
-
-        });
-    return saved ? SaveResult::Ok : SaveResult::WriteFailed;
+    return StorageFile::write(std::filesystem::u8path(filePath),
+        [&state](std::ostream& file) { writeState(file, state); })
+        ? SaveResult::Ok : SaveResult::WriteFailed;
 }
 
 SaveResult SaveManager::load(const char* filePath, GameState& outState) {
-    if (filePath == nullptr || filePath[0] == '\0') {
-        return SaveResult::FileNotFound;
-    }
+    if (filePath == nullptr || filePath[0] == '\0') return SaveResult::FileNotFound;
+    const auto path = std::filesystem::u8path(filePath);
+    std::error_code error;
+    const bool exists = std::filesystem::exists(path, error);
+    if (error) return SaveResult::CorruptedFile;
+    if (!exists) return SaveResult::FileNotFound;
+    std::ifstream file(path, std::ios::binary);
+    char version[LINE_CAPACITY]{};
+    if (!StorageFile::readLine(file, version, sizeof version)) return SaveResult::CorruptedFile;
+    const bool labeled = std::string_view(version) == VERSION;
+    if (!labeled && std::string_view(version) != "1") return SaveResult::CorruptedFile;
 
-    std::ifstream file(std::filesystem::u8path(filePath), std::ios::binary);
-    if (!file.is_open()) {
-        return SaveResult::FileNotFound;
-    }
-
-    // Временное состояние для безопасного парсинга
-    GameState tempState{};
-    char lineBuffer[256];
-
-    // Версия формата
-    if (!StorageFile::readLine(file, lineBuffer, sizeof(lineBuffer))) {
-        return SaveResult::CorruptedFile;
-    }
-    const bool labeled = std::string_view(lineBuffer) == "Версия формата: 1";
-    int version = 0;
-    if (!labeled && (!parseInt(lineBuffer, version) || version != 1)) {
-        return SaveResult::CorruptedFile;
-    }
-
-    // Число игроков
-    if (!readField(file, lineBuffer, sizeof(lineBuffer), labeled, "Количество игроков: ")) {
-        return SaveResult::CorruptedFile;
-    }
-    int playerCount = 0;
-    if (!parseInt(lineBuffer, playerCount) || playerCount < 2 || playerCount > 6) {
-        return SaveResult::CorruptedFile;
-    }
-    tempState.playerCount = static_cast<std::size_t>(playerCount);
-
-    if (!readSeparator(file, labeled)) return SaveResult::CorruptedFile;
-
-    // Имена игроков
-    for (std::size_t p = 0; p < tempState.playerCount; ++p) {
-        if (!StorageFile::readLine(file, tempState.playerNames[p], Player::MAX_NAME_SIZE)) {
-            return SaveResult::CorruptedFile;
-        }
-        if (tempState.playerNames[p][0] == '\0') {
-            return SaveResult::CorruptedFile;
-        }
-    }
-
-    if (!readSeparator(file, labeled)) return SaveResult::CorruptedFile;
-
-    // Таблицы очков
-    for (std::size_t p = 0; p < tempState.playerCount; ++p) {
-        if (!StorageFile::readLine(file, lineBuffer, sizeof(lineBuffer))) {
-            return SaveResult::CorruptedFile;
-        }
-
-        if (!parseValues(lineBuffer, tempState.playerScores[p], CATEGORY_COUNT)) {
-            return SaveResult::CorruptedFile;
-        }
-        for (int c = 0; c < CATEGORY_COUNT; ++c) {
-            tempState.categoryFilled[p][c] =
-                tempState.playerScores[p][c] != GameState::EMPTY_SCORE;
-        }
-    }
-
-    if (!readSeparator(file, labeled)) return SaveResult::CorruptedFile;
-
-    // Текущий игрок
-    if (!readField(file, lineBuffer, sizeof(lineBuffer), labeled, "Индекс текущего игрока: ")) {
-        return SaveResult::CorruptedFile;
-    }
-    int currentPlayerIndex = 0;
-    if (!parseInt(lineBuffer, currentPlayerIndex) ||
-        currentPlayerIndex < 0 ||
-        static_cast<std::size_t>(currentPlayerIndex) >= tempState.playerCount) {
-        return SaveResult::CorruptedFile;
-    }
-    tempState.currentPlayerIndex = static_cast<std::size_t>(currentPlayerIndex);
-
-    // Раунд
-    if (!readField(file, lineBuffer, sizeof(lineBuffer), labeled, "Раунд: ")) {
-        return SaveResult::CorruptedFile;
-    }
-    int roundNumber = 0;
-    if (!parseInt(lineBuffer, roundNumber) || roundNumber < 1 || roundNumber > 13) {
-        return SaveResult::CorruptedFile;
-    }
-    tempState.roundNumber = roundNumber;
-
-    // Номер броска
-    if (!readField(file, lineBuffer, sizeof(lineBuffer), labeled, "Бросок: ")) {
-        return SaveResult::CorruptedFile;
-    }
-    int rollNumber = 0;
-    if (!parseInt(lineBuffer, rollNumber) || rollNumber < 0 || rollNumber > 3) {
-        return SaveResult::CorruptedFile;
-    }
-    tempState.rollNumber = rollNumber;
-
-    // Значения кубиков
-    if (!readField(file, lineBuffer, sizeof(lineBuffer), labeled, "Значения кубиков: ")) {
-        return SaveResult::CorruptedFile;
-    }
-    if (!parseValues(lineBuffer, tempState.diceValues, GameState::DICE_COUNT)) {
-        return SaveResult::CorruptedFile;
-    }
-    for (std::size_t d = 0; d < GameState::DICE_COUNT; ++d) {
-        const int value = tempState.diceValues[d];
-
-        // Валидация: если бросок был, значения 1..6; если не было — 0
-        if (rollNumber > 0) {
-            if (value < 1 || value > 6) {
-                return SaveResult::CorruptedFile;
-            }
-        } else {
-            if (value != 0) {
-                return SaveResult::CorruptedFile;
-            }
-        }
-    }
-
-    // Флаги фиксации
-    if (!readField(file, lineBuffer, sizeof(lineBuffer), labeled, "Фиксация кубиков: ")) {
-        return SaveResult::CorruptedFile;
-    }
-    int flags[GameState::DICE_COUNT]{};
-    if (!parseValues(lineBuffer, flags, GameState::DICE_COUNT)) {
-        return SaveResult::CorruptedFile;
-    }
-    for (std::size_t d = 0; d < GameState::DICE_COUNT; ++d) {
-        const int flag = flags[d];
-        if (flag != 0 && flag != 1) {
-            return SaveResult::CorruptedFile;
-        }
-        tempState.heldFlags[d] = (flag == 1);
-    }
-
-    if (tempState.rollNumber == 0) {
-        for (std::size_t d = 0; d < GameState::DICE_COUNT; ++d) {
-            if (tempState.heldFlags[d]) {
-                return SaveResult::CorruptedFile;
-            }
-        }
-    }
-
-    char extra = '\0';
-    if (file.get(extra) || file.bad()) {
-        return SaveResult::CorruptedFile;
-    }
-
-    // Все проверки пройдены — копируем в outState
+    GameState temporary{};
+    if (!readPlayers(file, labeled, temporary) || !readTurn(file, labeled, temporary) ||
+        file.peek() != std::char_traits<char>::eof() || file.bad()) return SaveResult::CorruptedFile;
     Game validated;
-    if (!validated.restoreState(tempState)) return SaveResult::CorruptedFile;
-    outState = tempState;
+    if (!validated.restoreState(temporary)) return SaveResult::CorruptedFile;
+    outState = temporary;
     return SaveResult::Ok;
 }
 
 const char* SaveManager::messageFor(SaveResult result) {
     switch (result) {
-        case SaveResult::Ok:
-            return "Операция выполнена успешно";
-        case SaveResult::FileNotFound:
-            return "Файл сохранения не найден";
-        case SaveResult::CorruptedFile:
-            return "Файл сохранения повреждён или имеет неверный формат";
-        case SaveResult::WriteFailed:
-            return "Не удалось записать файл сохранения";
-        case SaveResult::NotImplemented:
-            return "Сохранение ещё не реализовано";
+        case SaveResult::Ok: return "Операция выполнена успешно";
+        case SaveResult::FileNotFound: return "Файл сохранения не найден";
+        case SaveResult::CorruptedFile: return "Файл сохранения повреждён или имеет неверный формат";
+        case SaveResult::WriteFailed: return "Не удалось записать файл сохранения";
     }
     return "Неизвестная ошибка";
 }

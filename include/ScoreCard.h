@@ -4,12 +4,13 @@
 #include <cstddef>
 #include "Category.h"
 
+/// Хранит 13 категорий игрока, проверяет запись и вычисляет итог.
 class ScoreCard {
 public:
     /// Возвращает true, если категория уже заполнена.
     bool isFilled(Category category) const;
 
-    /// Записывает очки в свободную категорию.
+    /// Записывает допустимые очки в свободную категорию.
     bool setScore(Category category, int score);
 
     /// Возвращает очки категории или -1, если она пустая.
@@ -28,6 +29,8 @@ public:
     bool isComplete() const;
 
 private:
+    /// Проверяет допустимость очков для данной категории.
+    static bool isValidScore(Category category, int score);
     /// Преобразует категорию в индекс массива.
     static std::size_t toIndex(Category category);
 

@@ -8,6 +8,7 @@ int main() {
     try {
         menu.run();
     } catch (const ExitRequested&) {
+        Console::setBaseColor(ConsoleColor::Default);
         return 0;
     }
     return 0;

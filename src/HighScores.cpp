@@ -8,7 +8,7 @@
 #include <filesystem>
 #include <fstream>
 #include <system_error>
-#include <string_view>
+#include <string>
 
 namespace {
 
@@ -36,7 +36,7 @@ bool HighScores::addScore(const char* name, int score) {
     }
 
     // Один рекорд на точное имя: худший или равный результат ничего не меняет.
-    const std::string_view playerName(name);
+    const std::string playerName(name);
     for (std::size_t i = 0; i < m_count; ++i) {
         if (playerName != m_scores[i].name) continue;
         if (score <= m_scores[i].score) return true;
@@ -70,7 +70,7 @@ bool HighScores::addScore(const char* name, int score) {
     Text::copy(
         m_scores[position].name,
         sizeof(m_scores[position].name),
-        name
+        playerName.c_str()
     );
 
     m_scores[position].score = score;

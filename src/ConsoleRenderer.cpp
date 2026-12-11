@@ -38,7 +38,7 @@ void showCategory(const Game& game, std::size_t player, int index) {
 
 void ConsoleRenderer::showDice(const Game& game) const {
     {
-        Theme::Scope color(ColorRole::Roll);
+        Theme::Scope color(ColorRole::Turn);
         std::cout << "Бросок: " << game.getRollNumber() << '/' << Game::MAX_ROLLS << '\n';
     }
     for (std::size_t i = 0; i < Game::DICE_COUNT; ++i) {
@@ -57,7 +57,7 @@ void ConsoleRenderer::showScoreCard(const Game& game) const {
     }
     const auto player = game.getCurrentPlayerIndex();
     {
-        Theme::Scope color(ColorRole::Round);
+        Theme::Scope color(ColorRole::Turn);
         std::cout << "Раунд " << game.getRoundNumber() << '/' << Game::ROUND_COUNT << '\n';
     }
     {

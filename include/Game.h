@@ -150,12 +150,16 @@ private:
     /// Проверяет, что категория находится в диапазоне Ones..Chance.
     static bool isValidCategory(Category category);
 
-    /// Проверяет, что число очков может быть записано в выбранную графу.
-    static bool isValidScore(Category category, int score);
-
-    /// Применяет проверенное состояние из GameState к игре.
-    /// Вызывается из restoreState только после успешной валидации.
-    void applyState(const GameState& state);
+    /// Проверяет количество игроков, индекс хода, раунд и число бросков.
+    static bool isValidStateHeader(const GameState& state);
+    /// Проверяет значения кубиков и фиксацию до первого броска.
+    static bool areValidDice(const GameState& state);
+    /// Собирает временный массив игроков, проверяя имена и таблицы.
+    static bool restorePlayers(const GameState& state, Player (&players)[MAX_PLAYERS]);
+    /// Проверяет и восстанавливает таблицу одного игрока.
+    static bool restoreCard(const GameState& state, std::size_t player, ScoreCard& card);
+    /// Применяет полностью проверенное состояние.
+    void applyState(const GameState& state, const Player (&players)[MAX_PLAYERS], const DiceSet& dice);
 
     Player m_players[MAX_PLAYERS];
     std::size_t m_playerCount = 0;

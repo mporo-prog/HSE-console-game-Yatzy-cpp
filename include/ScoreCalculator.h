@@ -3,8 +3,10 @@
 #include <array>
 #include "Category.h"
 
+/// Вычисляет очки по кубикам, не изменяя состояние партии.
 class ScoreCalculator {
 public:
+    /// Возвращает очки категории или 0 при недопустимой комбинации.
     static int calculate(
         const std::array<int, 5>& dice,
         Category category

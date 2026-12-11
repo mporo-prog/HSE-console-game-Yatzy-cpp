@@ -1,4 +1,4 @@
-﻿#include "../include/Category.h"
+﻿#include "Category.h"
 
 const char* getCategoryName(Category category) {
     switch (category) {

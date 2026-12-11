@@ -4,6 +4,7 @@
 #include "HighScores.h"
 #include "Theme.h"
 #include <iostream>
+#include <fstream>
 #include <sstream>
 #include <string>
 
@@ -109,6 +110,12 @@ int main() {
         fixed.getCategoryScore(0, Category::Sixes) < 0 ||
         output.find("Категория уже занята.") == std::string::npos) return 1;
     std::filesystem::remove("yatzy_highscores.txt");
+    // Повреждённая таблица рекордов не должна уничтожать сохранение партии.
+    { std::ofstream corrupt("yatzy_highscores.txt"); corrupt << "broken\n"; }
+    Game failedRecords;
+    if (!runScenario("2\n" + turns(2) + "3\n", failedRecords, output) ||
+        !failedRecords.isGameOver() || !std::filesystem::exists("yatzy_save.txt")) return 1;
+    std::filesystem::remove("yatzy_highscores.txt");
     Game finished;
     if (!runScenario("2\n" + turns(2) + "2\n3\n0\n3\n0\n2\n8\n", finished, output) ||
         !finished.isGameOver() || std::filesystem::exists("yatzy_save.txt") ||
@@ -119,8 +126,8 @@ int main() {
         output.find("ПРАВИЛА СОХРАНЕНИЯ") == std::string::npos) return 1;
     Game settings;
     if (!runScenario("6\n1\n3\n0\n8\n", settings, output) ||
-        Theme::get(ColorRole::NewGame) != ConsoleColor::Green ||
-        !Theme::load() || Theme::get(ColorRole::NewGame) != ConsoleColor::Green) return 1;
+        Theme::get(ColorRole::MainMenu) != ConsoleColor::Green ||
+        !Theme::load() || Theme::get(ColorRole::MainMenu) != ConsoleColor::Green) return 1;
     Game deleting;
     if (!runScenario("1\n1\n2\nА\nБ\n4\nменю\n7\n0\n8\n", deleting, output) ||
         !std::filesystem::exists("yatzy_save.txt")) return 1;

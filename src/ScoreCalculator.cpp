@@ -1,5 +1,5 @@
 ﻿
-#include "../include/ScoreCalculator.h"
+#include "ScoreCalculator.h"
 
 int ScoreCalculator::calculate(
     const std::array<int, 5>& dice,

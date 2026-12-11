@@ -185,7 +185,7 @@ void testAllCategoriesAndInvalidEnum() {
     check({"неверная категория", dice, static_cast<Category>(CATEGORY_COUNT_FOR_TESTS), 0});
 }
 
-}  // namespace
+}  // Пространство имён
 
 int main() {
     testUpperSection();

@@ -144,18 +144,18 @@ void testRejectedScores() {
         25
     );
 
-    card.setScore(Category::Chance, 0);
+    card.setScore(Category::Chance, 5);
 
     checkBool(
-        "графа с нулём не перезаписывается",
+        "занятая графа не перезаписывается",
         card.setScore(Category::Chance, 30),
         false
     );
 
     checkEqual(
-        "графа сохраняет 0",
+        "графа сохраняет 5",
         card.getScore(Category::Chance),
-        0
+        5
     );
 
     checkBool(
@@ -173,7 +173,7 @@ void testRejectedScores() {
     checkEqual(
         "итог после отказа не изменился",
         card.getTotalScore(),
-        25
+        30
     );
 }
 
@@ -324,7 +324,7 @@ void testIsComplete() {
         false
     );
 
-    card.setScore(Category::Chance, 0);
+    card.setScore(Category::Chance, 5);
 
     checkBool(
         "все категории заполнены",
@@ -346,7 +346,16 @@ void testInvalidCategory() {
     checkEqual("исходная запись сохранена", card.getScore(Category::Ones), 3);
 }
 
-} // namespace
+void testImpossibleScores() {
+    ScoreCard card;
+    checkBool("Chance cannot be zero", card.setScore(Category::Chance, 0), false);
+    checkBool("Twos must be even", card.setScore(Category::Twos, 3), false);
+    checkBool("Yatzy cannot be 49", card.setScore(Category::Yatzy, 49), false);
+    checkBool("upper category maximum", card.setScore(Category::Sixes, 36), false);
+    checkEqual("invalid scores do not change total", card.getTotalScore(), 0);
+}
+
+} // Пространство имён
 
 int main() {
     testEmptyCard();
@@ -356,6 +365,7 @@ int main() {
     testTotalScore();
     testIsComplete();
     testInvalidCategory();
+    testImpossibleScores();
 
     std::cout << "ScoreCard: пройдено "
               << g_passed

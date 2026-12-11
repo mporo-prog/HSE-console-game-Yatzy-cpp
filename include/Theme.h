@@ -5,26 +5,32 @@
 
 /// Отдельные роли оформления, сохраняемые между запусками.
 enum class ColorRole {
-    NewGame, LoadGame, Records, Rules, SaveRules, Settings, Exit,
-    Commands, First, Second, Third, OtherRecords, Category, Score, Preview,
-    Roll, Round, Name, Hold, Reroll, Commit, Save, FreeDice, HeldDice, Error, Other,
-    DeleteSave, Count
+    MainMenu, GameActions, Commands, First, Second, Third, OtherRecords,
+    Category, Score, Preview, Turn, Name, FreeDice, HeldDice, Other,
+    Count, Error
 };
 namespace Theme {
     constexpr std::size_t ROLE_COUNT = static_cast<std::size_t>(ColorRole::Count);
     constexpr int COLOR_COUNT = 9;
+    /// Возвращает цвет роли или стандартный цвет.
     ConsoleColor get(ColorRole role);
+    /// Устанавливает допустимый цвет роли; false при неверном значении.
     bool set(ColorRole role, ConsoleColor color);
+    /// Возвращает название настраиваемой роли.
     const char* label(ColorRole role);
+    /// Возвращает название цвета палитры.
     const char* colorLabel(int index);
+    /// Восстанавливает стандартное оформление.
     void reset();
+    /// Загружает настройки; при повреждении оставляет прежние.
     bool load();
+    /// Сохраняет текущую палитру безопасной записью.
     bool save();
     /// Цвет для последовательности вывода; после неё возвращает основной цвет.
     class Scope {
     public:
-        explicit Scope(ColorRole role) { Console::setColor(get(role)); }
-        ~Scope() { Console::resetColor(); }
+        explicit Scope(ColorRole role);
+        ~Scope();
         Scope(const Scope&) = delete;
         Scope& operator=(const Scope&) = delete;
     };
